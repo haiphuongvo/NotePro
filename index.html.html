@@ -1,0 +1,2582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NotePro — Project · Milestone · Task · Checklist</title>
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="NotePro" />
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/906/906334.png" />
+  <script>
+    (function injectPwaManifest() {
+      const manifest = {
+        name: "NotePro — Task & Project Manager",
+        short_name: "NotePro",
+        start_url: location.href.split("#")[0],
+        scope: "./",
+        display: "standalone",
+        background_color: "#f8fafc",
+        theme_color: "#2563eb",
+        icons: [
+          {
+            src: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any maskable"
+          }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+      const link = document.createElement("link");
+      link.rel = "manifest";
+      link.href = URL.createObjectURL(blob);
+      document.head.appendChild(link);
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    input[type="datetime-local"] { min-width: 0; max-width: 100%; }
+  </style>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+      sendPasswordResetEmail, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getDatabase, ref, set, push, update, remove, onValue, get
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import {
+      getMessaging, getToken, onMessage
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+
+    const CONFIG_STORAGE_KEY = "notepro_firebase_config_v1";
+
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0",
+      authDomain: "note-2be68.firebaseapp.com",
+      databaseURL: "https://note-2be68-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "note-2be68",
+      storageBucket: "note-2be68.firebasestorage.app",
+      messagingSenderId: "450365825272",
+      appId: "1:450365825272:web:de2ef32a3c8ed2c1ef9b0d",
+      measurementId: "G-SG6EWGD3YK"
+    };
+    const VAPID_KEY = "BEMKMtRQysX_wZeB6mnDza0zR1cTRej6DvAFQiWJoZSlXBXsiUsTZOg3U9vxZB9tRW5eIGUVpgaJwtjqnjhZxXQ";
+
+    function loadSavedFirebaseConfig() {
+      try {
+        const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            ...DEFAULT_FIREBASE_CONFIG,
+            ...parsed,
+            apiKey: parsed.apiKey || DEFAULT_FIREBASE_CONFIG.apiKey
+          };
+        }
+      } catch (_) {}
+      return { ...DEFAULT_FIREBASE_CONFIG };
+    }
+
+    let firebaseConfig = loadSavedFirebaseConfig();
+    let app = null;
+    let auth = null;
+    let db = null;
+    let messaging = null;
+    let activeSwRegistration = null;
+    let dbListenersAttachedForUid = null;
+
+    function hasRealApiKey(cfg) {
+      return Boolean(cfg && cfg.apiKey && cfg.apiKey.trim().length > 10 && !cfg.apiKey.includes("Dummy"));
+    }
+
+    function initFirebaseRuntime(cfg) {
+      if (!cfg || !cfg.databaseURL || !cfg.projectId || !hasRealApiKey(cfg)) {
+        app = null; auth = null; db = null; messaging = null;
+        return false;
+      }
+      try {
+        app = initializeApp(cfg, "notepro_" + btoa(cfg.apiKey + "_" + cfg.projectId).slice(0, 14));
+        auth = getAuth(app);
+        db = getDatabase(app);
+        try { messaging = getMessaging(app); } catch (_) { messaging = null; }
+        return true;
+      } catch (_) {
+        try {
+          app = initializeApp(cfg);
+          auth = getAuth(app);
+          db = getDatabase(app);
+          try { messaging = getMessaging(app); } catch (_) { messaging = null; }
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+    }
+
+    const PASTEL_PALETTE = [
+      { id: "pastel_sky", label: "Pastel Sky", bg: "#dbeafe", hover: "#bfdbfe", border: "#93c5fd", text: "#1e3a8a" },
+      { id: "pastel_lavender", label: "Pastel Lavender", bg: "#ede9fe", hover: "#ddd6fe", border: "#c4b5fd", text: "#4c1d95" },
+      { id: "pastel_mint", label: "Pastel Mint", bg: "#d1fae5", hover: "#a7f3d0", border: "#6ee7b7", text: "#064e3b" },
+      { id: "pastel_peach", label: "Pastel Peach", bg: "#ffedd5", hover: "#fed7aa", border: "#fdba74", text: "#7c2d12" },
+      { id: "pastel_rose", label: "Pastel Rose", bg: "#ffe4e6", hover: "#fecdd3", border: "#fda4af", text: "#881337" },
+      { id: "pastel_lemon", label: "Pastel Lemon", bg: "#fef9c3", hover: "#fef08a", border: "#fde047", text: "#713f12" },
+      { id: "pastel_teal", label: "Pastel Teal", bg: "#ccfbf1", hover: "#99f6e4", border: "#5eead4", text: "#134e4a" },
+      { id: "pastel_pink", label: "Pastel Pink", bg: "#fce7f3", hover: "#fbcfe8", border: "#f9a8d4", text: "#831843" },
+      { id: "pastel_indigo", label: "Pastel Indigo", bg: "#e0e7ff", hover: "#c7d2fe", border: "#a5b4fc", text: "#312e81" },
+      { id: "pastel_sage", label: "Pastel Sage", bg: "#dcfce7", hover: "#bbf7d0", border: "#86efac", text: "#14532d" },
+      { id: "pastel_apricot", label: "Pastel Apricot", bg: "#fae8ff", hover: "#f5d0fe", border: "#f0abfc", text: "#701a75" },
+      { id: "pastel_cyan", label: "Pastel Cyan", bg: "#cffafe", hover: "#a5f3fc", border: "#67e8f9", text: "#164e63" },
+      { id: "pastel_sand", label: "Pastel Sand", bg: "#fef3c7", hover: "#fde68a", border: "#fcd34d", text: "#78350f" },
+      { id: "pastel_periwinkle", label: "Pastel Periwinkle", bg: "#e0f2fe", hover: "#bae6fd", border: "#7dd3fc", text: "#0c4a6e" },
+      { id: "pastel_stone", label: "Pastel Stone", bg: "#f1f5f9", hover: "#e2e8f0", border: "#cbd5e1", text: "#1e293b" }
+    ];
+
+    const DEFAULT_BTN_COLORS = {
+      addProject: "pastel_stone",
+      addMilestone: "pastel_lavender",
+      addTask: "pastel_sky"
+    };
+
+    const DEFAULT_KANBAN_COLORS = {
+      todo: "pastel_sand",
+      inProgress: "pastel_sky",
+      done: "pastel_mint"
+    };
+
+    let currentUser = null;
+    let projects = {};
+    let milestones = {};
+    let tasks = {};
+    let buttonColors = { ...DEFAULT_BTN_COLORS };
+    let kanbanColors = { ...DEFAULT_KANBAN_COLORS };
+    let colorSetupDone = false;
+    let showInlineColorPickers = false;
+    let activeProjectId = "ALL";
+    let viewMode = "list";
+    let localMode = false;
+    let reminderTimer = null;
+
+    let editingMilestoneId = null;
+    let editingTaskId = null;
+
+    const LOCAL_KEY = "notepro_local_store_v1";
+
+    const encodeKey = (email) =>
+      (email || "").trim().toLowerCase().replace(/\./g, "_dot_").replace(/@/g, "_at_");
+
+    const showToast = (msg, isError = false) => {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.className = `fixed bottom-3 right-3 z-50 text-white text-xs sm:text-sm px-3.5 py-2.5 rounded-lg shadow-lg max-w-xs sm:max-w-sm ${isError ? "bg-red-700" : "bg-slate-900"}`;
+      toast.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
+    };
+
+    const updateSyncBadge = () => {
+      const badge = document.getElementById("syncStatusBadge");
+      if (!badge) return;
+      if (!localMode && currentUser && db) {
+        badge.textContent = "Cloud Synced";
+        badge.className = "text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0";
+      } else {
+        badge.textContent = "Local Only";
+        badge.className = "text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 shrink-0";
+      }
+    };
+
+    window.forceCloudSyncNow = async () => {
+      if (localMode || !currentUser || !db) {
+        return showToast("Configure & sign in with Firebase Cloud to sync across devices.", true);
+      }
+      try {
+        const [pSnap, mSnap, tSnap, sSnap] = await Promise.all([
+          get(ref(db, "projects")),
+          get(ref(db, "milestones")),
+          get(ref(db, "tasks")),
+          get(ref(db, `users/${currentUser.uid}/uiSettings`))
+        ]);
+        projects = pSnap.val() || {};
+        milestones = mSnap.val() || {};
+        tasks = tSnap.val() || {};
+        const saved = sSnap.val();
+        if (saved && typeof saved === "object") {
+          if (saved.buttonColors) buttonColors = { ...DEFAULT_BTN_COLORS, ...saved.buttonColors };
+          if (saved.kanbanColors) kanbanColors = { ...DEFAULT_KANBAN_COLORS, ...saved.kanbanColors };
+          if (typeof saved.colorSetupDone === "boolean") colorSetupDone = saved.colorSetupDone;
+        }
+        applyButtonColors();
+        renderColorPickers();
+        renderProjects();
+        renderAll();
+        syncTasksToBackgroundWorker();
+        updateSyncBadge();
+        showToast("Synced latest data from Firebase Cloud.");
+      } catch (e) {
+        showToast(e?.message || "Sync failed.", true);
+      }
+    };
+
+    const getPastelObj = (colorId) =>
+      PASTEL_PALETTE.find(c => c.id === colorId) || PASTEL_PALETTE[0];
+
+    const getTaskStatusColorObj = (status) => {
+      if (status === "Done") return getPastelObj(kanbanColors.done);
+      if (status === "In Progress") return getPastelObj(kanbanColors.inProgress);
+      return getPastelObj(kanbanColors.todo);
+    };
+
+    const applyButtonColors = () => {
+      const mapping = [
+        { btnId: "topBtnAddProject", key: "addProject" },
+        { btnId: "topBtnAddMilestone", key: "addMilestone" },
+        { btnId: "topBtnAddTask", key: "addTask" }
+      ];
+      mapping.forEach(({ btnId, key }) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        const c = getPastelObj(buttonColors[key]);
+        btn.style.backgroundColor = c.bg;
+        btn.style.color = c.text;
+        btn.style.borderColor = c.border;
+        btn.onmouseenter = () => { btn.style.backgroundColor = c.hover; };
+        btn.onmouseleave = () => { btn.style.backgroundColor = c.bg; };
+      });
+    };
+
+    window.toggleColorDropdownMenu = (menuId, event) => {
+      event?.stopPropagation();
+      document.querySelectorAll(".color-dropdown-menu").forEach(m => {
+        if (m.id !== menuId) m.classList.add("hidden");
+      });
+      const menu = document.getElementById(menuId);
+      if (menu) menu.classList.toggle("hidden");
+    };
+
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".color-dropdown-menu").forEach(m => m.classList.add("hidden"));
+    });
+
+    const loadLocalStore = () => {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        projects = parsed.projects || {};
+        milestones = parsed.milestones || {};
+        tasks = parsed.tasks || {};
+        if (parsed.buttonColors) buttonColors = { ...DEFAULT_BTN_COLORS, ...parsed.buttonColors };
+        if (parsed.kanbanColors) kanbanColors = { ...DEFAULT_KANBAN_COLORS, ...parsed.kanbanColors };
+        if (typeof parsed.colorSetupDone === "boolean") colorSetupDone = parsed.colorSetupDone;
+      } catch (_) {}
+    };
+
+    const saveLocalStore = () => {
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify({
+          projects, milestones, tasks, buttonColors, kanbanColors, colorSetupDone
+        }));
+      } catch (_) {}
+      syncTasksToBackgroundWorker();
+    };
+
+    const persistUiSettings = async () => {
+      if (localMode) {
+        saveLocalStore();
+      } else if (currentUser && db) {
+        try {
+          await update(ref(db, `users/${currentUser.uid}/uiSettings`), {
+            buttonColors,
+            kanbanColors,
+            colorSetupDone
+          });
+        } catch (_) {}
+      }
+    };
+
+    const syncColorPickerVisibility = () => {
+      const shouldShow = !colorSetupDone || showInlineColorPickers;
+      ["pickerAddProject", "pickerAddMilestone", "pickerAddTask"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (shouldShow) el.classList.remove("hidden");
+        else el.classList.add("hidden");
+      });
+    };
+
+    window.setButtonColor = async (btnKey, colorId) => {
+      buttonColors[btnKey] = colorId;
+      colorSetupDone = true;
+      showInlineColorPickers = false;
+      applyButtonColors();
+      renderColorPickers();
+      syncColorPickerVisibility();
+      renderAll();
+      document.querySelectorAll(".color-dropdown-menu").forEach(m => m.classList.add("hidden"));
+      await persistUiSettings();
+      const c = getPastelObj(colorId);
+      showToast(`Color set to ${c.label}.`);
+    };
+
+    const renderPastelSwatchesHtml = (targetType, key, currentId) => {
+      return `
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${PASTEL_PALETTE.map(c => `
+            <button type="button"
+              onclick="${targetType === "btn" ? `previewSettingsBtnColor('${key}', '${c.id}')` : `previewSettingsKanbanColor('${key}', '${c.id}')`}"
+              title="${c.label}"
+              class="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[10px] font-bold transition-transform ${c.id === currentId ? "border-slate-900 scale-110" : "border-slate-300"}"
+              style="background-color:${c.bg};color:${c.text}">${c.id === currentId ? "✓" : ""}</button>
+          `).join("")}
+        </div>
+      `;
+    };
+
+    function populateFirebaseConfigInputs() {
+      const apiEl = document.getElementById("cfgApiKey");
+      const dbEl = document.getElementById("cfgDatabaseUrl");
+      const projEl = document.getElementById("cfgProjectId");
+      const authDomEl = document.getElementById("cfgAuthDomain");
+      if (apiEl) apiEl.value = firebaseConfig.apiKey || "";
+      if (dbEl) dbEl.value = firebaseConfig.databaseURL || "";
+      if (projEl) projEl.value = firebaseConfig.projectId || "";
+      if (authDomEl) authDomEl.value = firebaseConfig.authDomain || "";
+    }
+
+    window.saveFirebaseConfig = (fromAuthScreen = false) => {
+      const apiKey = (document.getElementById("cfgApiKey")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.apiKey;
+      const databaseURL = (document.getElementById("cfgDatabaseUrl")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.databaseURL;
+      const projectId = (document.getElementById("cfgProjectId")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.projectId;
+      const authDomain = (document.getElementById("cfgAuthDomain")?.value || "").trim() || `${projectId}.firebaseapp.com`;
+
+      firebaseConfig = {
+        ...firebaseConfig,
+        apiKey,
+        databaseURL,
+        projectId,
+        authDomain
+      };
+      try {
+        localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(firebaseConfig));
+      } catch (_) {}
+
+      localMode = false;
+      dbListenersAttachedForUid = null;
+      const ok = initFirebaseRuntime(firebaseConfig);
+      if (!ok) {
+        showToast("Invalid Firebase configuration.", true);
+        return;
+      }
+      attachAuthListener();
+      updateSyncBadge();
+      if (!fromAuthScreen) {
+        document.getElementById("settingsModal").classList.add("hidden");
+      }
+      showToast("Saved Firebase Cloud config.");
+    };
+
+    window.clearFirebaseConfig = () => {
+      firebaseConfig = { ...DEFAULT_FIREBASE_CONFIG };
+      try { localStorage.removeItem(CONFIG_STORAGE_KEY); } catch (_) {}
+      populateFirebaseConfigInputs();
+      updateSyncBadge();
+      showToast("Reset Firebase config to built-in default.");
+    };
+
+    window.openSettingsModal = () => {
+      populateFirebaseConfigInputs();
+      updatePushStatusBadge();
+
+      const btnWrap = document.getElementById("settingsBtnColorRows");
+      const btnItems = [
+        { key: "addProject", label: "Add Project" },
+        { key: "addMilestone", label: "Add Milestone" },
+        { key: "addTask", label: "Add Task" }
+      ];
+      btnWrap.innerHTML = btnItems.map(({ key, label }) => {
+        const cur = getPastelObj(buttonColors[key]);
+        return `
+          <div class="bg-slate-50 border rounded-xl p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-800">${label}</span>
+              <span class="px-2 py-0.5 rounded font-medium border" style="background-color:${cur.bg};color:${cur.text};border-color:${cur.border}">${cur.label}</span>
+            </div>
+            ${renderPastelSwatchesHtml("btn", key, cur.id)}
+          </div>
+        `;
+      }).join("");
+
+      const kanbanWrap = document.getElementById("settingsKanbanColorRows");
+      const kanbanItems = [
+        { key: "todo", label: "1. To Do" },
+        { key: "inProgress", label: "2. In Progress" },
+        { key: "done", label: "3. Done" }
+      ];
+      kanbanWrap.innerHTML = kanbanItems.map(({ key, label }) => {
+        const cur = getPastelObj(kanbanColors[key]);
+        return `
+          <div class="bg-slate-50 border rounded-xl p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-800">${label}</span>
+              <span class="px-2 py-0.5 rounded font-medium border" style="background-color:${cur.bg};color:${cur.text};border-color:${cur.border}">${cur.label}</span>
+            </div>
+            ${renderPastelSwatchesHtml("kanban", key, cur.id)}
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("settingsModal").classList.remove("hidden");
+    };
+
+    window.previewSettingsBtnColor = async (btnKey, colorId) => {
+      buttonColors[btnKey] = colorId;
+      colorSetupDone = true;
+      applyButtonColors();
+      renderColorPickers();
+      renderAll();
+      await persistUiSettings();
+      openSettingsModal();
+    };
+
+    window.previewSettingsKanbanColor = async (colKey, colorId) => {
+      kanbanColors[colKey] = colorId;
+      await persistUiSettings();
+      renderAll();
+      openSettingsModal();
+    };
+
+    window.resetAllColorsToDefault = async () => {
+      buttonColors = { ...DEFAULT_BTN_COLORS };
+      kanbanColors = { ...DEFAULT_KANBAN_COLORS };
+      colorSetupDone = false;
+      showInlineColorPickers = true;
+      applyButtonColors();
+      renderColorPickers();
+      syncColorPickerVisibility();
+      await persistUiSettings();
+      renderAll();
+      openSettingsModal();
+      showToast("Reset button and Kanban pastel colors to default.");
+    };
+
+    window.closeSettingsModal = () => {
+      colorSetupDone = true;
+      showInlineColorPickers = false;
+      syncColorPickerVisibility();
+      persistUiSettings();
+      document.getElementById("settingsModal").classList.add("hidden");
+    };
+
+    const escapeHtmlCell = (val) =>
+      String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const downloadBlob = (content, mimeType, filename) => {
+      const blob = new Blob(["\ufeff" + content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    window.exportExcelBackup = () => {
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const rows = [];
+
+      Object.entries(tasks).forEach(([taskId, t]) => {
+        if (!canAccessProject(t.projectId)) return;
+        const p = projects[t.projectId];
+        const m = milestones[t.milestoneId];
+        const chkList = Array.isArray(t.checklist) ? t.checklist : [];
+        const chkSummary = chkList.map(i => `${i.done ? "[x]" : "[ ]"} ${i.text}`).join(" | ");
+        const pct = calcTaskProgress(t);
+
+        rows.push(`
+          <tr>
+            <td>${escapeHtmlCell(p?.name || "")}</td>
+            <td>${escapeHtmlCell(m?.title || "")}</td>
+            <td>${escapeHtmlCell(t.title || "")}</td>
+            <td>${escapeHtmlCell(t.priority || "Medium")}</td>
+            <td>${escapeHtmlCell(t.status || "To Do")}</td>
+            <td>${pct}%</td>
+            <td>${escapeHtmlCell(repeatLabel(t))}</td>
+            <td>${escapeHtmlCell(t.dueDate ? t.dueDate.replace("T", " ") : "")}</td>
+            <td>${escapeHtmlCell(t.assigneeEmail || "")}</td>
+            <td>${escapeHtmlCell(chkSummary)}</td>
+            <td>${escapeHtmlCell(t.description || "")}</td>
+            <td>${escapeHtmlCell(t.url || "")}</td>
+            <td>${escapeHtmlCell(taskId)}</td>
+          </tr>
+        `);
+      });
+
+      const excelHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:x="urn:schemas-microsoft-com:office:excel"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="UTF-8" />
+          <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+            <x:Name>NotePro Backup</x:Name>
+            <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+          </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+        </head>
+        <body>
+          <table border="1">
+            <thead>
+              <tr style="background:#e2e8f0;font-weight:bold;">
+                <th>Project</th>
+                <th>Milestone</th>
+                <th>Task</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Progress</th>
+                <th>Repeat</th>
+                <th>Due Date</th>
+                <th>Assignee</th>
+                <th>Checklist</th>
+                <th>Notes</th>
+                <th>URL</th>
+                <th>Task ID</th>
+              </tr>
+            </thead>
+            <tbody>${rows.join("")}</tbody>
+          </table>
+        </body>
+        </html>
+      `;
+
+      downloadBlob(excelHtml, "application/vnd.ms-excel;charset=utf-8;", `NotePro_Backup_${dateStr}.xls`);
+      showToast(`Exported NotePro_Backup_${dateStr}.xls`);
+    };
+
+    window.exportJsonBackup = () => {
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const payload = {
+        version: "notepro",
+        exportedAt: new Date().toISOString(),
+        buttonColors,
+        kanbanColors,
+        colorSetupDone,
+        projects,
+        milestones,
+        tasks
+      };
+      downloadBlob(JSON.stringify(payload, null, 2), "application/json;charset=utf-8;", `NotePro_Snapshot_${dateStr}.json`);
+      showToast(`Saved NotePro_Snapshot_${dateStr}.json`);
+    };
+
+    window.triggerJsonRestore = () => {
+      document.getElementById("jsonRestoreInput").click();
+    };
+
+    window.handleJsonRestoreFile = async (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data || typeof data !== "object") throw new Error("Invalid backup file.");
+
+        if (data.buttonColors) buttonColors = { ...DEFAULT_BTN_COLORS, ...data.buttonColors };
+        if (data.kanbanColors) kanbanColors = { ...DEFAULT_KANBAN_COLORS, ...data.kanbanColors };
+        if (typeof data.colorSetupDone === "boolean") colorSetupDone = data.colorSetupDone;
+
+        if (data.projects && typeof data.projects === "object") projects = data.projects;
+        if (data.milestones && typeof data.milestones === "object") milestones = data.milestones;
+        if (data.tasks && typeof data.tasks === "object") tasks = data.tasks;
+
+        if (localMode) {
+          saveLocalStore();
+        } else if (currentUser && db) {
+          await update(ref(db, `users/${currentUser.uid}/uiSettings`), {
+            buttonColors,
+            kanbanColors,
+            colorSetupDone
+          });
+          for (const [pid, pval] of Object.entries(projects)) {
+            if (pval?.ownerUid === currentUser.uid) await set(ref(db, `projects/${pid}`), pval);
+          }
+          for (const [mid, mval] of Object.entries(milestones)) {
+            if (mval?.ownerUid === currentUser.uid) await set(ref(db, `milestones/${mid}`), mval);
+          }
+          for (const [tid, tval] of Object.entries(tasks)) {
+            if (tval?.ownerUid === currentUser.uid) await set(ref(db, `tasks/${tid}`), tval);
+          }
+        }
+
+        syncTasksToBackgroundWorker();
+        applyButtonColors();
+        renderColorPickers();
+        renderProjects();
+        renderAll();
+        openSettingsModal();
+        showToast("Backup restored successfully.");
+      } catch (err) {
+        showToast(err?.message || "Failed to restore JSON.", true);
+      }
+    };
+
+    function renderColorPickers() {
+      const targets = [
+        { wrapId: "pickerAddProject", key: "addProject", label: "Add Project" },
+        { wrapId: "pickerAddMilestone", key: "addMilestone", label: "Add Milestone" },
+        { wrapId: "pickerAddTask", key: "addTask", label: "Add Task" }
+      ];
+
+      targets.forEach(({ wrapId, key, label }) => {
+        const wrap = document.getElementById(wrapId);
+        if (!wrap) return;
+        const current = getPastelObj(buttonColors[key]);
+        const menuId = `menu_${key}`;
+
+        wrap.innerHTML = `
+          <div class="relative inline-block text-left">
+            <button type="button" onclick="toggleColorDropdownMenu('${menuId}', event)"
+              class="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg border bg-white hover:bg-slate-50 text-[10px] font-medium text-slate-700"
+              title="Pick pastel color for ${label}">
+              <span class="w-3 h-3 rounded-full border shrink-0" style="background-color:${current.bg};border-color:${current.border}"></span>
+              <span class="hidden sm:inline">${current.label}</span>
+              <span class="text-[9px] text-slate-400">▾</span>
+            </button>
+            <div id="${menuId}" class="color-dropdown-menu hidden absolute right-0 mt-1 w-44 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-50" onclick="event.stopPropagation()">
+              ${PASTEL_PALETTE.map(c => `
+                <button type="button" onclick="setButtonColor('${key}', '${c.id}')"
+                  class="w-full flex items-center justify-between px-2.5 py-1.5 text-xs hover:bg-slate-100 ${c.id === current.id ? "bg-slate-50 font-semibold" : ""}">
+                  <span class="flex items-center gap-2">
+                    <span class="w-3.5 h-3.5 rounded-full border shrink-0" style="background-color:${c.bg};border-color:${c.border}"></span>
+                    <span>${c.label}</span>
+                  </span>
+                  ${c.id === current.id ? `<span class="text-blue-600 text-[11px]">✓</span>` : ""}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      });
+      syncColorPickerVisibility();
+    }
+
+    const enableLocalFallback = (reasonMsg, customEmail = null) => {
+      localMode = true;
+      dbListenersAttachedForUid = null;
+      loadLocalStore();
+      showInlineColorPickers = !colorSetupDone;
+      const safeEmail = customEmail || currentUser?.email || "local@notepro.app";
+      currentUser = {
+        uid: "local_" + encodeKey(safeEmail),
+        email: safeEmail
+      };
+      document.getElementById("authScreen").classList.add("hidden");
+      document.getElementById("appScreen").classList.remove("hidden");
+      document.getElementById("userEmailBadge").textContent = `${currentUser.email} · Local`;
+      updateSyncBadge();
+      applyButtonColors();
+      renderColorPickers();
+      initBackgroundNotifications(null);
+      startReminderLoop();
+      renderProjects();
+      renderAll();
+      if (reasonMsg) showToast(reasonMsg, true);
+    };
+
+    window.useLocalNow = () => {
+      const typedEmail = (document.getElementById("authEmail")?.value || "").trim();
+      enableLocalFallback("Using Local Storage mode (single device only).", typedEmail || "local@notepro.app");
+    };
+
+    const showDbPermissionHint = (err) => {
+      const msg = String(err?.message || err || "");
+      if (msg.toUpperCase().includes("PERMISSION_DENIED")) {
+        showToast("Firebase permission_denied: kiểm tra Database Rules hoặc đăng nhập đúng tài khoản.", true);
+      } else {
+        showToast(msg || "An error occurred", true);
+      }
+    };
+
+    const calcTaskProgress = (task) => {
+      const items = Array.isArray(task?.checklist) ? task.checklist : [];
+      if (items.length > 0) {
+        const done = items.filter(i => i.done).length;
+        return Math.round((done / items.length) * 100);
+      }
+      if (task?.status === "Done") return 100;
+      if (task?.status === "In Progress") return 50;
+      return 0;
+    };
+
+    const calcMilestoneProgress = (milestoneId) => {
+      const mTasks = Object.values(tasks).filter(t => t.milestoneId === milestoneId);
+      if (mTasks.length === 0) return 0;
+      const sum = mTasks.reduce((acc, t) => acc + calcTaskProgress(t), 0);
+      return Math.round(sum / mTasks.length);
+    };
+
+    const calcProjectProgress = (projectId) => {
+      const mIds = Object.keys(milestones).filter(id => milestones[id].projectId === projectId);
+      if (mIds.length === 0) return 0;
+      const sum = mIds.reduce((acc, mid) => acc + calcMilestoneProgress(mid), 0);
+      return Math.round(sum / mIds.length);
+    };
+
+    const canAccessProject = (projId) => {
+      if (!projId || !currentUser) return false;
+      if (localMode) return Boolean(projects[projId]);
+      const p = projects[projId];
+      if (!p) return false;
+      if (p.ownerUid === currentUser.uid) return true;
+      return Boolean(p.members?.[encodeKey(currentUser.email)]);
+    };
+
+    const canEditProject = (projId) => {
+      if (!projId || !currentUser) return false;
+      if (localMode) return Boolean(projects[projId]);
+      const p = projects[projId];
+      if (!p) return false;
+      if (p.ownerUid === currentUser.uid) return true;
+      const m = p.members?.[encodeKey(currentUser.email)];
+      return m?.role === "edit";
+    };
+
+    const canDeleteProject = (projId) => {
+      if (!projId || !currentUser) return false;
+      if (localMode) return Boolean(projects[projId]);
+      return projects[projId]?.ownerUid === currentUser.uid;
+    };
+
+    const getRepeatIntervalMs = (item) => {
+      const r = item.repeat || "none";
+      if (r === "daily") return 24 * 60 * 60 * 1000;
+      if (r === "weekly") return 7 * 24 * 60 * 60 * 1000;
+      if (r === "monthly") return 30 * 24 * 60 * 60 * 1000;
+      if (r === "yearly") return 365 * 24 * 60 * 60 * 1000;
+      if (r === "custom_every" || r === "custom_days") {
+        const val = Math.max(1, Number(item.repeatEveryValue ?? item.repeatEveryDays) || 1);
+        const unit = item.repeatEveryUnit || "day";
+        if (unit === "hour") return val * 60 * 60 * 1000;
+        if (unit === "week") return val * 7 * 24 * 60 * 60 * 1000;
+        if (unit === "month") return val * 30 * 24 * 60 * 60 * 1000;
+        if (unit === "year") return val * 365 * 24 * 60 * 60 * 1000;
+        return val * 24 * 60 * 60 * 1000;
+      }
+      return null;
+    };
+
+    const repeatLabel = (item) => {
+      const r = item.repeat || "none";
+      if (r === "daily") return "Daily";
+      if (r === "weekly") return "Weekly";
+      if (r === "monthly") return "Monthly";
+      if (r === "yearly") return "Yearly";
+      if (r === "custom_every" || r === "custom_days") {
+        const val = Math.max(1, Number(item.repeatEveryValue ?? item.repeatEveryDays) || 1);
+        const unit = item.repeatEveryUnit || "day";
+        const plural = val === 1 ? unit : `${unit}s`;
+        return `Every ${val} ${plural}`;
+      }
+      return "Once";
+    };
+
+    window.toggleCustomRepeatInput = (selectId, wrapId) => {
+      const sel = document.getElementById(selectId);
+      const wrap = document.getElementById(wrapId);
+      if (!sel || !wrap) return;
+      if (sel.value === "custom_every") wrap.classList.remove("hidden");
+      else wrap.classList.add("hidden");
+    };
+
+    async function dbSet(path, value) {
+      if (localMode || !db) {
+        const parts = path.split("/");
+        if (parts[0] === "projects" && parts[1]) projects[parts[1]] = value;
+        else if (parts[0] === "milestones" && parts[1]) milestones[parts[1]] = value;
+        else if (parts[0] === "tasks" && parts[1]) tasks[parts[1]] = value;
+        else if (parts[0] === "projects" && parts[1] && parts[2] === "members" && parts[3]) {
+          projects[parts[1]].members = projects[parts[1]].members || {};
+          projects[parts[1]].members[parts[3]] = value;
+        }
+        saveLocalStore();
+        renderProjects();
+        renderAll();
+        return;
+      }
+      await set(ref(db, path), value);
+      syncTasksToBackgroundWorker();
+    }
+
+    async function dbUpdate(path, value) {
+      if (localMode || !db) {
+        const parts = path.split("/");
+        if (parts[0] === "milestones" && parts[1] && milestones[parts[1]]) {
+          milestones[parts[1]] = { ...milestones[parts[1]], ...value };
+        } else if (parts[0] === "tasks" && parts[1] && tasks[parts[1]]) {
+          tasks[parts[1]] = { ...tasks[parts[1]], ...value };
+        }
+        saveLocalStore();
+        renderProjects();
+        renderAll();
+        return;
+      }
+      await update(ref(db, path), value);
+      syncTasksToBackgroundWorker();
+    }
+
+    async function dbRemove(path) {
+      if (localMode || !db) {
+        const parts = path.split("/");
+        if (parts[0] === "projects" && parts[1]) delete projects[parts[1]];
+        else if (parts[0] === "milestones" && parts[1]) delete milestones[parts[1]];
+        else if (parts[0] === "tasks" && parts[1]) delete tasks[parts[1]];
+        else if (parts[0] === "projects" && parts[1] && parts[2] === "members" && parts[3] && projects[parts[1]]?.members) {
+          delete projects[parts[1]].members[parts[3]];
+        }
+        saveLocalStore();
+        renderProjects();
+        renderAll();
+        return;
+      }
+      await remove(ref(db, path));
+      syncTasksToBackgroundWorker();
+    }
+
+    function createNewId(collectionName) {
+      if (localMode || !db) {
+        return "loc_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+      }
+      return push(ref(db, collectionName)).key;
+    }
+
+    function syncTasksToBackgroundWorker() {
+      try {
+        const serializedTasks = Object.entries(tasks).map(([id, t]) => ({
+          id,
+          title: t.title || "Task",
+          status: t.status || "To Do",
+          progress: calcTaskProgress(t),
+          dueDate: t.dueDate || "",
+          leadMinutes: Number(t.leadMinutes) || 0,
+          repeat: t.repeat || "none",
+          repeatEveryValue: Number(t.repeatEveryValue ?? t.repeatEveryDays) || 1,
+          repeatEveryUnit: t.repeatEveryUnit || "day",
+          repeatLabel: repeatLabel(t),
+          intervalMs: getRepeatIntervalMs(t),
+          lastNotifiedAt: Number(t.lastNotifiedAt) || 0
+        }));
+
+        const req = indexedDB.open("NoteProBackgroundDB", 1);
+        req.onupgradeneeded = (e) => {
+          const idb = e.target.result;
+          if (!idb.objectStoreNames.contains("schedules")) {
+            idb.createObjectStore("schedules", { keyPath: "key" });
+          }
+        };
+        req.onsuccess = (e) => {
+          const idb = e.target.result;
+          const tx = idb.transaction("schedules", "readwrite");
+          tx.objectStore("schedules").put({ key: "tasks_snapshot", tasks: serializedTasks, updatedAt: Date.now() });
+        };
+
+        if (activeSwRegistration && "Notification" in window && Notification.permission === "granted" && "TimestampTrigger" in window) {
+          const now = Date.now();
+          serializedTasks.forEach(async (item) => {
+            if (item.progress === 100 || item.status === "Done" || !item.dueDate) return;
+            const dueMs = new Date(item.dueDate).getTime();
+            const triggerAt = dueMs - item.leadMinutes * 60 * 1000;
+            if (!Number.isNaN(triggerAt) && triggerAt > now) {
+              try {
+                await activeSwRegistration.showNotification("NotePro Reminder", {
+                  tag: `notepro_${item.id}`,
+                  body: `${item.title} (${item.repeatLabel})`,
+                  icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
+                  badge: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
+                  showTrigger: new window.TimestampTrigger(triggerAt),
+                  data: { url: location.href }
+                });
+              } catch (_) {}
+            }
+          });
+        }
+
+        if (navigator.serviceWorker?.controller) {
+          navigator.serviceWorker.controller.postMessage({
+            type: "SYNC_TASKS",
+            tasks: serializedTasks
+          });
+        }
+      } catch (_) {}
+    }
+
+    function updatePushStatusBadge() {
+      const badge = document.getElementById("pushPermissionStatus");
+      if (!badge) return;
+      if (!("Notification" in window)) {
+        badge.textContent = "Not supported on this browser";
+        badge.className = "text-[11px] font-semibold text-red-600";
+        return;
+      }
+      const p = Notification.permission;
+      if (p === "granted") {
+        badge.textContent = "Active (Home Screen & Background Ready)";
+        badge.className = "text-[11px] font-semibold text-emerald-700";
+      } else if (p === "denied") {
+        badge.textContent = "Blocked (Enable in Phone Settings)";
+        badge.className = "text-[11px] font-semibold text-red-600";
+      } else {
+        badge.textContent = "Pending Permission";
+        badge.className = "text-[11px] font-semibold text-amber-700";
+      }
+    }
+
+    window.requestPhoneNotificationsNow = async () => {
+      if (!("Notification" in window)) {
+        return showToast("Browser does not support notifications. On iOS, tap Share > Add to Home Screen first.", true);
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        updatePushStatusBadge();
+        if (perm === "granted") {
+          await initBackgroundNotifications(currentUser?.uid || null);
+          syncTasksToBackgroundWorker();
+          if (activeSwRegistration) {
+            await activeSwRegistration.showNotification("NotePro", {
+              body: "Phone notifications enabled! Reminders will arrive even when the app is closed.",
+              icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png"
+            });
+          } else {
+            new Notification("NotePro", { body: "Phone notifications enabled!" });
+          }
+          showToast("Phone background notifications enabled!");
+        } else {
+          showToast("Notification permission was not granted.", true);
+        }
+      } catch (e) {
+        showToast(e?.message || "Could not enable notifications.", true);
+      }
+    };
+
+    async function initBackgroundNotifications(uid) {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
+      if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
+      try {
+        const perm = await Notification.requestPermission();
+        updatePushStatusBadge();
+        if (perm !== "granted") return;
+
+        const hasFirebaseCfg = Boolean(hasRealApiKey(firebaseConfig) && firebaseConfig?.projectId);
+        const swCode = `
+          ${hasFirebaseCfg ? `
+            importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+            importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
+            try {
+              firebase.initializeApp(${JSON.stringify(firebaseConfig)});
+              const m = firebase.messaging();
+              m.onBackgroundMessage((payload) => {
+                self.registration.showNotification(payload.notification?.title || "NotePro", {
+                  body: payload.notification?.body || "Upcoming task reminder.",
+                  icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
+                  badge: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
+                  vibrate: [200, 100, 200]
+                });
+              });
+            } catch (e) {}
+          ` : ""}
+
+          self.addEventListener("install", (event) => {
+            self.skipWaiting();
+          });
+
+          self.addEventListener("activate", (event) => {
+            event.waitUntil(self.clients.claim());
+          });
+
+          async function checkIndexedDbSchedules() {
+            return new Promise((resolve) => {
+              const req = indexedDB.open("NoteProBackgroundDB", 1);
+              req.onsuccess = (e) => {
+                const idb = e.target.result;
+                if (!idb.objectStoreNames.contains("schedules")) return resolve();
+                const tx = idb.transaction("schedules", "readwrite");
+                const store = tx.objectStore("schedules");
+                const getReq = store.get("tasks_snapshot");
+                getReq.onsuccess = async () => {
+                  const record = getReq.result;
+                  if (!record || !Array.isArray(record.tasks)) return resolve();
+                  const now = Date.now();
+                  let changed = false;
+                  for (const t of record.tasks) {
+                    if (t.progress === 100 || t.status === "Done" || !t.dueDate) continue;
+                    const dueMs = new Date(t.dueDate).getTime();
+                    const leadMs = (Number(t.leadMinutes) || 0) * 60 * 1000;
+                    if (!Number.isNaN(dueMs) && now >= dueMs - leadMs) {
+                      const last = Number(t.lastNotifiedAt) || 0;
+                      const shouldFire = (t.repeat === "none" && last === 0) ||
+                        (t.intervalMs && (last === 0 || now - last >= t.intervalMs));
+                      if (shouldFire) {
+                        t.lastNotifiedAt = now;
+                        changed = true;
+                        await self.registration.showNotification("NotePro", {
+                          tag: "notepro_" + t.id,
+                          body: t.title + " (" + (t.repeatLabel || "Reminder") + ")",
+                          icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
+                          badge: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
+                          vibrate: [200, 100, 200]
+                        });
+                      }
+                    }
+                  }
+                  if (changed) {
+                    store.put({ key: "tasks_snapshot", tasks: record.tasks, updatedAt: now });
+                  }
+                  resolve();
+                };
+                getReq.onerror = () => resolve();
+              };
+              req.onerror = () => resolve();
+            });
+          }
+
+          self.addEventListener("periodicsync", (event) => {
+            if (event.tag === "notepro-reminder-sync") {
+              event.waitUntil(checkIndexedDbSchedules());
+            }
+          });
+
+          self.addEventListener("sync", (event) => {
+            if (event.tag === "notepro-reminder-sync") {
+              event.waitUntil(checkIndexedDbSchedules());
+            }
+          });
+
+          self.addEventListener("message", (event) => {
+            if (event.data && event.data.type === "SYNC_TASKS") {
+              checkIndexedDbSchedules();
+            }
+          });
+
+          self.addEventListener("notificationclick", (event) => {
+            event.notification.close();
+            event.waitUntil(
+              self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsArr) => {
+                if (clientsArr.length > 0) return clientsArr[0].focus();
+                return self.clients.openWindow("/");
+              })
+            );
+          });
+        `;
+
+        const blob = new Blob([swCode], { type: "application/javascript" });
+        const swUrl = URL.createObjectURL(blob);
+        const swReg = await navigator.serviceWorker.register(swUrl);
+        activeSwRegistration = swReg;
+
+        if ("periodicSync" in swReg) {
+          try {
+            await swReg.periodicSync.register("notepro-reminder-sync", { minInterval: 15 * 60 * 1000 });
+          } catch (_) {}
+        }
+
+        syncTasksToBackgroundWorker();
+
+        if (uid && messaging && db) {
+          const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: swReg });
+          if (token) {
+            await set(ref(db, `users/${uid}/fcmTokens/${btoa(token).replace(/=/g, "")}`), {
+              token,
+              email: currentUser.email,
+              updatedAt: Date.now()
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
+    function startReminderLoop() {
+      if (reminderTimer) clearInterval(reminderTimer);
+      reminderTimer = setInterval(async () => {
+        if (!currentUser) return;
+        const now = Date.now();
+        for (const [taskId, t] of Object.entries(tasks)) {
+          if (!canEditProject(t.projectId)) continue;
+          const pct = calcTaskProgress(t);
+          if (pct === 100 || t.status === "Done") continue;
+          const leadMs = Math.max(0, Number(t.leadMinutes) || 0) * 60 * 1000;
+          const dueMs = t.dueDate ? new Date(t.dueDate).getTime() : null;
+          const lastNotified = Number(t.lastNotifiedAt) || 0;
+          const repeat = t.repeat || "none";
+          const intervalMs = getRepeatIntervalMs(t);
+
+          let shouldNotify = false;
+          if (dueMs && !Number.isNaN(dueMs) && now >= dueMs - leadMs) {
+            if (repeat === "none" && lastNotified === 0) shouldNotify = true;
+            else if (intervalMs && (lastNotified === 0 || now - lastNotified >= intervalMs)) shouldNotify = true;
+          }
+
+          if (shouldNotify) {
+            showToast(`NotePro: ${t.title} (${repeatLabel(t)})`);
+            if ("Notification" in window && Notification.permission === "granted") {
+              try {
+                if (activeSwRegistration) {
+                  await activeSwRegistration.showNotification("NotePro", {
+                    tag: `notepro_${taskId}`,
+                    body: `${t.title} (${repeatLabel(t)})`,
+                    icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png"
+                  });
+                } else {
+                  new Notification("NotePro", { body: `${t.title} (${repeatLabel(t)})` });
+                }
+              } catch (_) {}
+            }
+            try {
+              await dbUpdate(`tasks/${taskId}`, { lastNotifiedAt: now });
+            } catch (_) {}
+          }
+        }
+      }, 30000);
+    }
+
+    function attachRealtimeDbListeners(user) {
+      if (!db || !user || dbListenersAttachedForUid === user.uid) return;
+      dbListenersAttachedForUid = user.uid;
+
+      onValue(ref(db, `users/${user.uid}/uiSettings`), (snap) => {
+        if (localMode) return;
+        const saved = snap.val();
+        if (saved && typeof saved === "object") {
+          if (saved.buttonColors) buttonColors = { ...DEFAULT_BTN_COLORS, ...saved.buttonColors };
+          if (saved.kanbanColors) kanbanColors = { ...DEFAULT_KANBAN_COLORS, ...saved.kanbanColors };
+          if (typeof saved.colorSetupDone === "boolean") colorSetupDone = saved.colorSetupDone;
+          showInlineColorPickers = !colorSetupDone;
+          applyButtonColors();
+          renderColorPickers();
+          renderAll();
+        }
+      }, () => {});
+
+      onValue(ref(db, "projects"), (snap) => {
+        if (localMode) return;
+        projects = snap.val() || {};
+        if (activeProjectId !== "ALL" && !canAccessProject(activeProjectId)) {
+          activeProjectId = "ALL";
+        }
+        renderProjects();
+        renderAll();
+      }, (err) => showDbPermissionHint(err));
+
+      onValue(ref(db, "milestones"), (snap) => {
+        if (localMode) return;
+        milestones = snap.val() || {};
+        renderAll();
+      }, (err) => showDbPermissionHint(err));
+
+      onValue(ref(db, "tasks"), (snap) => {
+        if (localMode) return;
+        tasks = snap.val() || {};
+        syncTasksToBackgroundWorker();
+        renderAll();
+      }, (err) => showDbPermissionHint(err));
+    }
+
+    let authUnsubscribe = null;
+
+    function attachAuthListener() {
+      if (typeof authUnsubscribe === "function") {
+        authUnsubscribe();
+        authUnsubscribe = null;
+      }
+      if (!auth || !db) return;
+
+      if (messaging) {
+        try {
+          onMessage(messaging, (payload) => {
+            showToast(`NotePro: ${payload.notification?.body || payload.notification?.title || ""}`);
+          });
+        } catch (_) {}
+      }
+
+      authUnsubscribe = onAuthStateChanged(auth, async (user) => {
+        if (localMode) return;
+        currentUser = user;
+        const authScreen = document.getElementById("authScreen");
+        const appScreen = document.getElementById("appScreen");
+        if (!user) {
+          dbListenersAttachedForUid = null;
+          authScreen.classList.remove("hidden");
+          appScreen.classList.add("hidden");
+          return;
+        }
+        localMode = false;
+        authScreen.classList.add("hidden");
+        appScreen.classList.remove("hidden");
+        document.getElementById("userEmailBadge").textContent = user.email;
+        updateSyncBadge();
+        applyButtonColors();
+        renderColorPickers();
+        startReminderLoop();
+        attachRealtimeDbListeners(user);
+        await initBackgroundNotifications(user.uid);
+      });
+    }
+
+    window.handleAuth = async (mode) => {
+      const email = document.getElementById("authEmail").value.trim();
+      const pass = document.getElementById("authPassword").value;
+      const errEl = document.getElementById("authMessage");
+      errEl.textContent = "";
+      errEl.className = "text-xs text-red-600";
+
+      const typedApiKey = (document.getElementById("cfgApiKey")?.value || "").trim();
+      if (typedApiKey) {
+        firebaseConfig.apiKey = typedApiKey;
+        try { localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(firebaseConfig)); } catch (_) {}
+      }
+
+      if (!auth && hasRealApiKey(firebaseConfig)) {
+        initFirebaseRuntime(firebaseConfig);
+        attachAuthListener();
+      }
+
+      if (!hasRealApiKey(firebaseConfig) || !auth) {
+        errEl.textContent = "Firebase configuration missing. Click 'Use Local Storage Immediately' or set Firebase Web API Key.";
+        return;
+      }
+      if (!email || !pass) {
+        errEl.textContent = "Please enter both email and password.";
+        return;
+      }
+      try {
+        localMode = false;
+        if (mode === "login") await signInWithEmailAndPassword(auth, email, pass);
+        else await createUserWithEmailAndPassword(auth, email, pass);
+      } catch (e) {
+        errEl.textContent = e.message;
+      }
+    };
+
+    window.handleForgotPassword = async () => {
+      const email = document.getElementById("authEmail").value.trim();
+      const msgEl = document.getElementById("authMessage");
+      if (!auth) {
+        msgEl.className = "text-xs text-red-600";
+        msgEl.textContent = "Firebase Auth not initialized.";
+        return;
+      }
+      if (!email) {
+        msgEl.className = "text-xs text-red-600";
+        msgEl.textContent = "Enter your email first, then click Forgot password.";
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        msgEl.className = "text-xs text-emerald-700";
+        msgEl.textContent = `Password reset email sent to ${email}.`;
+      } catch (e) {
+        msgEl.className = "text-xs text-red-600";
+        msgEl.textContent = e.message;
+      }
+    };
+
+    window.handleLogout = () => {
+      dbListenersAttachedForUid = null;
+      if (localMode) {
+        localMode = false;
+        currentUser = null;
+        document.getElementById("appScreen").classList.add("hidden");
+        document.getElementById("authScreen").classList.remove("hidden");
+        return;
+      }
+      if (auth) signOut(auth);
+    };
+
+    window.addInlineChecklistRow = (containerId, text = "", done = false) => {
+      const wrap = document.getElementById(containerId);
+      const row = document.createElement("div");
+      row.className = "flex items-center gap-1.5 inline-chk-row";
+      row.innerHTML = `
+        <input type="checkbox" ${done ? "checked" : ""} class="chk-done h-4 w-4 accent-blue-600 shrink-0" />
+        <input type="text" value="${String(text).replace(/"/g, "&quot;")}" placeholder="Checklist item..." class="chk-text flex-1 min-w-0 border rounded px-2 py-1 text-xs bg-white" />
+        <button type="button" onclick="this.parentElement.remove()" class="text-red-500 text-[11px] px-1 shrink-0">✕</button>
+      `;
+      wrap.appendChild(row);
+    };
+
+    const collectInlineChecklist = (containerId) => {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return [];
+      return Array.from(wrap.querySelectorAll(".inline-chk-row")).map(row => ({
+        text: row.querySelector(".chk-text").value.trim(),
+        done: row.querySelector(".chk-done").checked
+      })).filter(c => c.text);
+    };
+
+    // --- 1. PROJECT ---
+    window.openProjectModal = () => {
+      document.getElementById("modalProjectName").value = "";
+      document.getElementById("projOptMilestoneTitle").value = "";
+      document.getElementById("projOptMilestoneDue").value = "";
+      document.getElementById("projOptTaskTitle").value = "";
+      document.getElementById("projOptTaskPriority").value = "Medium";
+      document.getElementById("projOptTaskStatus").value = "To Do";
+      document.getElementById("projOptTaskRepeat").value = "none";
+      document.getElementById("projOptTaskRepeatValue").value = "3";
+      document.getElementById("projOptTaskRepeatUnit").value = "day";
+      toggleCustomRepeatInput("projOptTaskRepeat", "projOptCustomRepeatWrap");
+      document.getElementById("projOptTaskDue").value = "";
+      document.getElementById("projOptChecklistList").innerHTML = "";
+      addInlineChecklistRow("projOptChecklistList");
+      document.getElementById("projectModal").classList.remove("hidden");
+      document.getElementById("modalProjectName").focus();
+    };
+
+    window.closeProjectModal = () => {
+      document.getElementById("projectModal").classList.add("hidden");
+    };
+
+    window.saveProjectModal = async () => {
+      const name = document.getElementById("modalProjectName").value.trim();
+      if (!name) return showToast("Please enter a Project name.", true);
+      if (!currentUser) return showToast("Please sign in first.", true);
+
+      const optMsTitle = document.getElementById("projOptMilestoneTitle").value.trim();
+      const optMsDue = document.getElementById("projOptMilestoneDue").value;
+      const optTaskTitle = document.getElementById("projOptTaskTitle").value.trim();
+      const optTaskPriority = document.getElementById("projOptTaskPriority").value;
+      const optTaskStatus = document.getElementById("projOptTaskStatus").value;
+      const optTaskRepeat = document.getElementById("projOptTaskRepeat").value;
+      const optTaskRepeatValue = Math.max(1, Number(document.getElementById("projOptTaskRepeatValue").value) || 1);
+      const optTaskRepeatUnit = document.getElementById("projOptTaskRepeatUnit").value || "day";
+      const optTaskDue = document.getElementById("projOptTaskDue").value;
+      const optChecklist = collectInlineChecklist("projOptChecklistList");
+
+      try {
+        const projId = createNewId("projects");
+        await dbSet(`projects/${projId}`, {
+          name,
+          ownerUid: currentUser.uid,
+          ownerEmail: currentUser.email.toLowerCase(),
+          members: { [encodeKey(currentUser.email)]: { email: currentUser.email.toLowerCase(), role: "edit" } },
+          createdAt: Date.now()
+        });
+
+        let targetMsId = null;
+        if (optMsTitle || optTaskTitle || optChecklist.length > 0) {
+          targetMsId = createNewId("milestones");
+          await dbSet(`milestones/${targetMsId}`, {
+            projectId: projId,
+            title: optMsTitle || "General Milestone",
+            dueDate: optMsDue,
+            description: "",
+            ownerUid: currentUser.uid,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          });
+        }
+
+        if (targetMsId && (optTaskTitle || optChecklist.length > 0)) {
+          const taskId = createNewId("tasks");
+          const taskPayload = {
+            milestoneId: targetMsId,
+            projectId: projId,
+            title: optTaskTitle || "Initial Task",
+            priority: optTaskPriority,
+            status: optTaskStatus,
+            repeat: optTaskRepeat,
+            repeatEveryValue: optTaskRepeatValue,
+            repeatEveryUnit: optTaskRepeatUnit,
+            dueDate: optTaskDue,
+            description: "",
+            leadMinutes: 30,
+            assigneeEmail: currentUser.email.toLowerCase(),
+            checklist: optChecklist,
+            lastNotifiedAt: 0,
+            ownerUid: currentUser.uid,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          };
+          taskPayload.progress = calcTaskProgress(taskPayload);
+          if (optChecklist.length > 0) {
+            taskPayload.status = taskPayload.progress === 100 ? "Done" : (taskPayload.progress > 0 ? "In Progress" : "To Do");
+          }
+          await dbSet(`tasks/${taskId}`, taskPayload);
+        }
+
+        closeProjectModal();
+        renderProjects();
+        renderAll();
+        showToast(`Created Project "${name}".`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.createProjectFromSidebar = async () => {
+      const input = document.getElementById("newProjectName");
+      const name = input.value.trim();
+      if (!name) {
+        openProjectModal();
+        return;
+      }
+      if (!currentUser) return showToast("Please sign in first.", true);
+      try {
+        const id = createNewId("projects");
+        await dbSet(`projects/${id}`, {
+          name,
+          ownerUid: currentUser.uid,
+          ownerEmail: currentUser.email.toLowerCase(),
+          members: { [encodeKey(currentUser.email)]: { email: currentUser.email.toLowerCase(), role: "edit" } },
+          createdAt: Date.now()
+        });
+        input.value = "";
+        renderProjects();
+        renderAll();
+        showToast(`Created Project "${name}".`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.deleteProject = async (projId) => {
+      const p = projects[projId];
+      if (!p) return;
+      if (!canDeleteProject(projId)) {
+        return showToast("Only the Project owner can delete this Project.", true);
+      }
+      const msIds = Object.keys(milestones).filter(mid => milestones[mid].projectId === projId);
+      const taskIds = Object.keys(tasks).filter(tid => tasks[tid].projectId === projId || msIds.includes(tasks[tid].milestoneId));
+      const summary = msIds.length || taskIds.length
+        ? `Delete Project "${p.name}" along with ${msIds.length} Milestone(s) and ${taskIds.length} Task(s)?`
+        : `Delete Project "${p.name}"?`;
+      if (!confirm(summary)) return;
+
+      try {
+        for (const tid of taskIds) await dbRemove(`tasks/${tid}`);
+        for (const mid of msIds) await dbRemove(`milestones/${mid}`);
+        await dbRemove(`projects/${projId}`);
+        if (activeProjectId === projId) activeProjectId = "ALL";
+        renderProjects();
+        renderAll();
+        showToast(`Deleted Project "${p.name}".`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.openShareModal = (projId) => {
+      const p = projects[projId];
+      if (!p || p.ownerUid !== currentUser.uid) {
+        return showToast("Only the Project owner can share.", true);
+      }
+      document.getElementById("shareProjId").value = projId;
+      document.getElementById("shareProjTitle").textContent = `Share Project: ${p.name}`;
+      document.getElementById("shareEmailInput").value = "";
+      document.getElementById("shareRoleSelect").value = "view";
+      renderShareMembersList(projId);
+      document.getElementById("shareModal").classList.remove("hidden");
+    };
+
+    window.closeShareModal = () => {
+      document.getElementById("shareModal").classList.add("hidden");
+    };
+
+    function renderShareMembersList(projId) {
+      const p = projects[projId];
+      const list = document.getElementById("shareMembersList");
+      if (!p) return;
+      const members = Object.entries(p.members || {});
+      list.innerHTML = members.map(([key, m]) => `
+        <div class="flex items-center justify-between text-xs bg-slate-50 border rounded px-2.5 py-1.5">
+          <span>${m.email} <strong class="ml-1 uppercase text-blue-600">[${m.role}]</strong></span>
+          ${m.email !== p.ownerEmail ? `<button onclick="removeMember('${projId}', '${key}')" class="text-red-600 hover:underline">Remove</button>` : `<span class="text-slate-400">Owner</span>`}
+        </div>
+      `).join("");
+    }
+
+    window.addProjectMember = async () => {
+      const projId = document.getElementById("shareProjId").value;
+      const email = document.getElementById("shareEmailInput").value.trim().toLowerCase();
+      const role = document.getElementById("shareRoleSelect").value === "edit" ? "edit" : "view";
+      if (!email || !email.includes("@")) return showToast("Enter a valid email.", true);
+      try {
+        await dbSet(`projects/${projId}/members/${encodeKey(email)}`, { email, role });
+        document.getElementById("shareEmailInput").value = "";
+        renderShareMembersList(projId);
+        showToast(`Granted ${role} access to ${email}`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.removeMember = async (projId, key) => {
+      try {
+        await dbRemove(`projects/${projId}/members/${key}`);
+        renderShareMembersList(projId);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.selectProject = (id) => {
+      activeProjectId = id;
+      renderProjects();
+      renderAll();
+    };
+
+    window.setViewMode = (mode) => {
+      viewMode = mode;
+      renderAll();
+    };
+
+    // --- 2. MILESTONE ---
+    window.openMilestoneModal = (milestoneId = null, prefillProjectId = null) => {
+      const editableProjIds = Object.keys(projects).filter(canEditProject);
+      if (editableProjIds.length === 0) {
+        return showToast("Create a Project first (Add Project).", true);
+      }
+      editingMilestoneId = milestoneId;
+      const sel = document.getElementById("milestoneProjectId");
+      sel.innerHTML = editableProjIds.map(id => `<option value="${id}">${projects[id].name}</option>`).join("");
+
+      document.getElementById("msOptTaskTitle").value = "";
+      document.getElementById("msOptTaskPriority").value = "Medium";
+      document.getElementById("msOptTaskStatus").value = "To Do";
+      document.getElementById("msOptTaskRepeat").value = "none";
+      document.getElementById("msOptTaskRepeatValue").value = "3";
+      document.getElementById("msOptTaskRepeatUnit").value = "day";
+      toggleCustomRepeatInput("msOptTaskRepeat", "msOptCustomRepeatWrap");
+      document.getElementById("msOptTaskDue").value = "";
+      document.getElementById("msOptChecklistList").innerHTML = "";
+      addInlineChecklistRow("msOptChecklistList");
+
+      if (milestoneId && milestones[milestoneId]) {
+        const m = milestones[milestoneId];
+        sel.value = m.projectId || editableProjIds[0];
+        document.getElementById("milestoneTitle").value = m.title || "";
+        document.getElementById("milestoneDue").value = m.dueDate || "";
+        document.getElementById("milestoneDesc").value = m.description || "";
+        document.getElementById("msInlineExtras").classList.add("hidden");
+      } else {
+        const defaultP = prefillProjectId && editableProjIds.includes(prefillProjectId)
+          ? prefillProjectId
+          : (activeProjectId !== "ALL" && canEditProject(activeProjectId) ? activeProjectId : editableProjIds[0]);
+        sel.value = defaultP;
+        document.getElementById("milestoneTitle").value = "";
+        document.getElementById("milestoneDue").value = "";
+        document.getElementById("milestoneDesc").value = "";
+        document.getElementById("msInlineExtras").classList.remove("hidden");
+      }
+      document.getElementById("milestoneModal").classList.remove("hidden");
+    };
+
+    window.closeMilestoneModal = () => {
+      document.getElementById("milestoneModal").classList.add("hidden");
+      editingMilestoneId = null;
+    };
+
+    window.saveMilestone = async () => {
+      const projectId = document.getElementById("milestoneProjectId").value;
+      const title = document.getElementById("milestoneTitle").value.trim();
+      const dueDate = document.getElementById("milestoneDue").value;
+      const description = document.getElementById("milestoneDesc").value.trim();
+      if (!title) return showToast("Please enter a Milestone title.", true);
+      if (!canEditProject(projectId)) return showToast("No edit permission for this Project.", true);
+
+      try {
+        let targetMsId = editingMilestoneId;
+        const payload = { projectId, title, dueDate, description, updatedAt: Date.now() };
+        if (editingMilestoneId) {
+          await dbUpdate(`milestones/${editingMilestoneId}`, payload);
+        } else {
+          targetMsId = createNewId("milestones");
+          payload.ownerUid = currentUser.uid;
+          payload.createdAt = Date.now();
+          await dbSet(`milestones/${targetMsId}`, payload);
+
+          const optTaskTitle = document.getElementById("msOptTaskTitle").value.trim();
+          const optTaskPriority = document.getElementById("msOptTaskPriority").value;
+          const optTaskStatus = document.getElementById("msOptTaskStatus").value;
+          const optTaskRepeat = document.getElementById("msOptTaskRepeat").value;
+          const optTaskRepeatValue = Math.max(1, Number(document.getElementById("msOptTaskRepeatValue").value) || 1);
+          const optTaskRepeatUnit = document.getElementById("msOptTaskRepeatUnit").value || "day";
+          const optTaskDue = document.getElementById("msOptTaskDue").value;
+          const optChecklist = collectInlineChecklist("msOptChecklistList");
+
+          if (optTaskTitle || optChecklist.length > 0) {
+            const taskId = createNewId("tasks");
+            const taskPayload = {
+              milestoneId: targetMsId,
+              projectId,
+              title: optTaskTitle || "Initial Task",
+              priority: optTaskPriority,
+              status: optTaskStatus,
+              repeat: optTaskRepeat,
+              repeatEveryValue: optTaskRepeatValue,
+              repeatEveryUnit: optTaskRepeatUnit,
+              dueDate: optTaskDue,
+              description: "",
+              leadMinutes: 30,
+              assigneeEmail: currentUser.email.toLowerCase(),
+              checklist: optChecklist,
+              lastNotifiedAt: 0,
+              ownerUid: currentUser.uid,
+              createdAt: Date.now(),
+              updatedAt: Date.now()
+            };
+            taskPayload.progress = calcTaskProgress(taskPayload);
+            if (optChecklist.length > 0) {
+              taskPayload.status = taskPayload.progress === 100 ? "Done" : (taskPayload.progress > 0 ? "In Progress" : "To Do");
+            }
+            await dbSet(`tasks/${taskId}`, taskPayload);
+          }
+        }
+        closeMilestoneModal();
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.deleteMilestone = async (milestoneId) => {
+      const m = milestones[milestoneId];
+      if (!m || !canEditProject(m.projectId)) return;
+      if (!confirm(`Delete Milestone "${m.title}" and all its Tasks?`)) return;
+      try {
+        const taskIds = Object.keys(tasks).filter(tid => tasks[tid].milestoneId === milestoneId);
+        for (const tid of taskIds) await dbRemove(`tasks/${tid}`);
+        await dbRemove(`milestones/${milestoneId}`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    // --- 3. TASK ---
+    window.syncTaskMilestoneDropdown = (selectedProjectId, preferredMilestoneId = null) => {
+      const mSel = document.getElementById("taskMilestoneId");
+      const matchingMsIds = Object.keys(milestones).filter(mid =>
+        milestones[mid].projectId === selectedProjectId && canEditProject(selectedProjectId)
+      );
+
+      if (matchingMsIds.length === 0) {
+        mSel.innerHTML = `<option value="__AUTO__">Auto-create "General Milestone"</option>`;
+        mSel.value = "__AUTO__";
+        return;
+      }
+
+      mSel.innerHTML = matchingMsIds.map(mid => `<option value="${mid}">${milestones[mid].title}</option>`).join("");
+      if (preferredMilestoneId && matchingMsIds.includes(preferredMilestoneId)) {
+        mSel.value = preferredMilestoneId;
+      } else {
+        mSel.value = matchingMsIds[0];
+      }
+    };
+
+    window.onTaskProjectChange = () => {
+      const pId = document.getElementById("taskProjectId").value;
+      syncTaskMilestoneDropdown(pId);
+    };
+
+    window.openTaskModal = (taskId = null, prefillMilestoneId = null, defaultStatus = "To Do") => {
+      const editableProjIds = Object.keys(projects).filter(canEditProject);
+      if (editableProjIds.length === 0) {
+        return showToast("Create a Project first (Add Project).", true);
+      }
+      editingTaskId = taskId;
+      document.getElementById("taskChecklistList").innerHTML = "";
+
+      const pSel = document.getElementById("taskProjectId");
+      pSel.innerHTML = editableProjIds.map(pid => `<option value="${pid}">${projects[pid].name}</option>`).join("");
+
+      if (taskId && tasks[taskId]) {
+        const t = tasks[taskId];
+        const pId = t.projectId && editableProjIds.includes(t.projectId) ? t.projectId : editableProjIds[0];
+        pSel.value = pId;
+        syncTaskMilestoneDropdown(pId, t.milestoneId);
+        document.getElementById("taskTitle").value = t.title || "";
+        document.getElementById("taskPriority").value = t.priority || "Medium";
+        document.getElementById("taskStatus").value = t.status || "To Do";
+        const normalizedRep = t.repeat === "custom_days" ? "custom_every" : (t.repeat || "none");
+        document.getElementById("taskRepeat").value = normalizedRep;
+        document.getElementById("taskRepeatValue").value = t.repeatEveryValue ?? t.repeatEveryDays ?? 3;
+        document.getElementById("taskRepeatUnit").value = t.repeatEveryUnit || "day";
+        toggleCustomRepeatInput("taskRepeat", "taskCustomRepeatWrap");
+        document.getElementById("taskDue").value = t.dueDate || "";
+        document.getElementById("taskLeadMinutes").value = t.leadMinutes ?? 30;
+        document.getElementById("taskAssignee").value = t.assigneeEmail || currentUser.email;
+        document.getElementById("taskUrl").value = t.url || "";
+        document.getElementById("taskDesc").value = t.description || "";
+        (t.checklist || []).forEach(c => addInlineChecklistRow("taskChecklistList", c.text, c.done));
+      } else {
+        let chosenP = editableProjIds[0];
+        let chosenM = prefillMilestoneId;
+        if (prefillMilestoneId && milestones[prefillMilestoneId]) {
+          const mProj = milestones[prefillMilestoneId].projectId;
+          if (editableProjIds.includes(mProj)) chosenP = mProj;
+        } else if (activeProjectId !== "ALL" && editableProjIds.includes(activeProjectId)) {
+          chosenP = activeProjectId;
+        }
+        pSel.value = chosenP;
+        syncTaskMilestoneDropdown(chosenP, chosenM);
+
+        document.getElementById("taskTitle").value = "";
+        document.getElementById("taskPriority").value = "Medium";
+        document.getElementById("taskStatus").value = defaultStatus;
+        document.getElementById("taskRepeat").value = "none";
+        document.getElementById("taskRepeatValue").value = "3";
+        document.getElementById("taskRepeatUnit").value = "day";
+        toggleCustomRepeatInput("taskRepeat", "taskCustomRepeatWrap");
+        document.getElementById("taskDue").value = "";
+        document.getElementById("taskLeadMinutes").value = 30;
+        document.getElementById("taskAssignee").value = currentUser.email;
+        document.getElementById("taskUrl").value = "";
+        document.getElementById("taskDesc").value = "";
+        addInlineChecklistRow("taskChecklistList");
+      }
+
+      document.getElementById("taskModal").classList.remove("hidden");
+    };
+
+    window.closeTaskModal = () => {
+      document.getElementById("taskModal").classList.add("hidden");
+      editingTaskId = null;
+    };
+
+    window.saveTask = async () => {
+      const projectId = document.getElementById("taskProjectId").value;
+      let milestoneId = document.getElementById("taskMilestoneId").value;
+      const title = document.getElementById("taskTitle").value.trim();
+      if (!title) return showToast("Please enter a Task title.", true);
+      if (!canEditProject(projectId)) return showToast("No edit permission for this Project.", true);
+
+      try {
+        if (!milestoneId || milestoneId === "__AUTO__") {
+          milestoneId = createNewId("milestones");
+          await dbSet(`milestones/${milestoneId}`, {
+            projectId,
+            title: "General Milestone",
+            dueDate: "",
+            description: "",
+            ownerUid: currentUser.uid,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          });
+        }
+
+        const checklistItems = collectInlineChecklist("taskChecklistList");
+        const repeat = document.getElementById("taskRepeat").value;
+        const repeatEveryValue = Math.max(1, Number(document.getElementById("taskRepeatValue").value) || 1);
+        const repeatEveryUnit = document.getElementById("taskRepeatUnit").value || "day";
+
+        const payload = {
+          milestoneId,
+          projectId,
+          title,
+          priority: document.getElementById("taskPriority").value,
+          status: document.getElementById("taskStatus").value,
+          repeat,
+          repeatEveryValue,
+          repeatEveryUnit,
+          dueDate: document.getElementById("taskDue").value,
+          leadMinutes: Math.max(0, Number(document.getElementById("taskLeadMinutes").value) || 0),
+          assigneeEmail: document.getElementById("taskAssignee").value.trim().toLowerCase() || currentUser.email,
+          url: document.getElementById("taskUrl").value.trim(),
+          description: document.getElementById("taskDesc").value.trim(),
+          checklist: checklistItems,
+          lastNotifiedAt: editingTaskId ? (tasks[editingTaskId]?.lastNotifiedAt || 0) : 0,
+          updatedAt: Date.now()
+        };
+
+        payload.progress = calcTaskProgress(payload);
+        if (checklistItems.length > 0) {
+          payload.status = payload.progress === 100 ? "Done" : (payload.progress > 0 ? "In Progress" : "To Do");
+        }
+
+        if (editingTaskId) {
+          await dbUpdate(`tasks/${editingTaskId}`, payload);
+        } else {
+          const id = createNewId("tasks");
+          payload.ownerUid = currentUser.uid;
+          payload.createdAt = Date.now();
+          await dbSet(`tasks/${id}`, payload);
+        }
+        closeTaskModal();
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.markTaskDone = async (taskId) => {
+      const t = tasks[taskId];
+      if (!t || !canEditProject(t.projectId)) return;
+      try {
+        const updatedChecklist = Array.isArray(t.checklist)
+          ? t.checklist.map(item => ({ ...item, done: true }))
+          : [];
+        await dbUpdate(`tasks/${taskId}`, {
+          status: "Done",
+          progress: 100,
+          checklist: updatedChecklist,
+          updatedAt: Date.now()
+        });
+        showToast(`Marked "${t.title}" as Done.`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.toggleChecklistItem = async (taskId, idx) => {
+      const t = tasks[taskId];
+      if (!t || !canEditProject(t.projectId)) return;
+      try {
+        const list = [...(t.checklist || [])];
+        if (!list[idx]) return;
+        list[idx].done = !list[idx].done;
+        const progress = calcTaskProgress({ ...t, checklist: list });
+        const status = progress === 100 ? "Done" : (progress > 0 ? "In Progress" : "To Do");
+        await dbUpdate(`tasks/${taskId}`, { checklist: list, progress, status, updatedAt: Date.now() });
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.moveTaskStatus = async (taskId, newStatus) => {
+      const t = tasks[taskId];
+      if (!t || !canEditProject(t.projectId)) return;
+      try {
+        const progress = newStatus === "Done" ? 100 : (newStatus === "In Progress" ? 50 : 0);
+        await dbUpdate(`tasks/${taskId}`, { status: newStatus, progress, updatedAt: Date.now() });
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.deleteTask = async (taskId) => {
+      const t = tasks[taskId];
+      if (!t || !canEditProject(t.projectId)) return;
+      if (!confirm(`Delete Task "${t.title}"?`)) return;
+      try {
+        await dbRemove(`tasks/${taskId}`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    // --- RENDER ---
+    function renderProjects() {
+      const list = document.getElementById("projectList");
+      const accessibleIds = Object.keys(projects).filter(canAccessProject);
+      list.innerHTML = `
+        <button onclick="selectProject('ALL')" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm font-medium shrink-0 md:w-full text-left ${activeProjectId === 'ALL' ? 'bg-blue-600 text-white' : 'bg-white md:bg-transparent border md:border-0 hover:bg-slate-200 text-slate-700'}">
+          All Projects
+        </button>
+      `;
+      accessibleIds.forEach(id => {
+        const p = projects[id];
+        const isOwner = p.ownerUid === currentUser.uid;
+        const role = isOwner ? "Owner" : (p.members?.[encodeKey(currentUser.email)]?.role || "view");
+        const isActive = activeProjectId === id;
+        const row = document.createElement("div");
+        row.className = `px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm shrink-0 md:shrink ${isActive ? 'bg-blue-600 text-white' : 'bg-white md:bg-transparent border md:border-0 hover:bg-slate-200 text-slate-800'}`;
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-1.5">
+            <button onclick="selectProject('${id}')" class="truncate text-left flex-1 font-medium max-w-[120px] sm:max-w-none">
+              ${p.name} <span class="hidden sm:inline text-xs opacity-75">(${role})</span>
+            </button>
+            ${(isOwner && !localMode) ? `<button onclick="openShareModal('${id}')" class="text-[11px] sm:text-xs underline opacity-90 shrink-0">Share</button>` : ""}
+            ${canDeleteProject(id) ? `<button onclick="deleteProject('${id}')" title="Delete Project" class="text-[11px] sm:text-xs font-medium shrink-0 px-1.5 py-0.5 rounded ${isActive ? 'bg-red-500/30 text-white hover:bg-red-500/50' : 'text-red-600 hover:bg-red-100'}">Del</button>` : ""}
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function renderProjectDashboardHtml() {
+      const accessibleIds = Object.keys(projects).filter(canAccessProject);
+      if (accessibleIds.length === 0) return "";
+
+      const targetIds = activeProjectId === "ALL" ? accessibleIds : [activeProjectId].filter(id => accessibleIds.includes(id));
+      const overallPct = targetIds.length
+        ? Math.round(targetIds.reduce((sum, id) => sum + calcProjectProgress(id), 0) / targetIds.length)
+        : 0;
+
+      const cards = targetIds.map(id => {
+        const p = projects[id];
+        const pct = calcProjectProgress(id);
+        const msCount = Object.values(milestones).filter(m => m.projectId === id).length;
+        const pTasks = Object.values(tasks).filter(t => t.projectId === id);
+        const doneTasks = pTasks.filter(t => t.status === "Done" || calcTaskProgress(t) === 100).length;
+        return `
+          <div onclick="selectProject('${id}')" class="cursor-pointer bg-slate-50 hover:bg-blue-50/60 border border-slate-200 rounded-xl p-2.5 sm:p-3 space-y-1.5 transition-colors">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-xs sm:text-sm text-slate-800 truncate">${p.name}</span>
+              <span class="text-xs sm:text-sm font-bold text-blue-700 shrink-0">${pct}%</span>
+            </div>
+            <div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+              <div class="bg-blue-600 h-full transition-all" style="width:${pct}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500">
+              <span>${msCount} Milestones</span>
+              <span>${doneTasks}/${pTasks.length} Tasks Done</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="bg-white border rounded-xl p-3 sm:p-4 shadow-sm space-y-3 mb-3 sm:mb-4">
+          <div class="flex items-center justify-between gap-2 border-b pb-2">
+            <div>
+              <div class="text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-blue-600">Project Dashboard</div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">${activeProjectId === "ALL" ? "All Projects Overview" : (projects[activeProjectId]?.name || "Project")}</h2>
+            </div>
+            <div class="text-right">
+              <div class="text-lg sm:text-xl font-extrabold text-blue-700">${overallPct}%</div>
+              <div class="text-[10px] text-slate-500">Completion</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${cards}
+          </div>
+        </div>
+      `;
+    }
+
+    function getVisibleTasks() {
+      return Object.entries(tasks)
+        .filter(([, t]) => {
+          if (!canAccessProject(t.projectId)) return false;
+          if (activeProjectId !== "ALL" && t.projectId !== activeProjectId) return false;
+          return true;
+        })
+        .map(([id, t]) => ({ id, ...t, progress: calcTaskProgress(t) }));
+    }
+
+    function renderTaskCard(t) {
+      const m = milestones[t.milestoneId];
+      const p = projects[t.projectId];
+      const editable = canEditProject(t.projectId);
+      const statusCol = getTaskStatusColorObj(t.status || "To Do");
+      const badgeColor = t.priority === "High"
+        ? "bg-red-100 text-red-700"
+        : (t.priority === "Low" ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-700");
+
+      return `
+        <div class="border rounded-lg p-2.5 sm:p-3 space-y-2 shadow-2xs transition-colors"
+             style="background-color:${statusCol.bg};border-color:${statusCol.border};color:${statusCol.text}"
+             draggable="${editable}" ondragstart="event.dataTransfer.setData('text/plain', '${t.id}')">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1 text-[10px] sm:text-[11px]">
+                <span class="px-1.5 py-0.5 rounded bg-white/85 font-semibold border" style="border-color:${statusCol.border};color:${statusCol.text}">Task</span>
+                <span class="px-1.5 py-0.5 rounded font-medium ${badgeColor}">${t.priority || "Medium"}</span>
+                <span class="px-1.5 py-0.5 rounded bg-white/85 font-semibold border" style="border-color:${statusCol.border};color:${statusCol.text}">${t.status || "To Do"}</span>
+                <span class="px-1.5 py-0.5 rounded bg-white/85 text-indigo-800 font-medium border border-indigo-200">${repeatLabel(t)}</span>
+                ${p ? `<span class="opacity-80 truncate">${p.name}</span>` : ""}
+                ${m ? `<span class="opacity-70 truncate">› ${m.title}</span>` : ""}
+              </div>
+              <h5 class="font-semibold text-xs sm:text-sm mt-1 break-words" style="color:${statusCol.text}">${t.title}</h5>
+            </div>
+            <span class="text-xs font-bold shrink-0 px-1.5 py-0.5 rounded bg-white/80" style="color:${statusCol.text}">${t.progress}%</span>
+          </div>
+
+          <div class="w-full bg-white/70 h-1.5 rounded overflow-hidden">
+            <div class="h-full transition-all" style="width:${t.progress}%;background-color:${statusCol.text}"></div>
+          </div>
+
+          ${t.description ? `<p class="text-[11px] sm:text-xs opacity-90 break-words">${t.description}</p>` : ""}
+
+          <div class="space-y-1 pt-1.5 border-t" style="border-color:${statusCol.border}">
+            <div class="flex items-center justify-between text-[10px] sm:text-[11px] font-semibold">
+              <span>Checklist (${(t.checklist || []).filter(i => i.done).length}/${(t.checklist || []).length})</span>
+              ${editable ? `<button onclick="openTaskModal('${t.id}')" class="underline">Edit Checklist</button>` : ""}
+            </div>
+            ${(t.checklist || []).length > 0 ? t.checklist.map((item, idx) => `
+              <label class="flex items-center gap-2 text-xs cursor-pointer bg-white/85 px-2 py-1 rounded border" style="border-color:${statusCol.border}">
+                <input type="checkbox" ${item.done ? "checked" : ""} ${editable ? `onchange="toggleChecklistItem('${t.id}', ${idx})"` : "disabled"} class="accent-blue-600 shrink-0" />
+                <span class="${item.done ? "line-through opacity-55" : "text-slate-800"} break-words">${item.text}</span>
+              </label>
+            `).join("") : `<div class="text-[11px] opacity-70">No checklist items.</div>`}
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] sm:text-[11px] opacity-85 pt-1.5 border-t" style="border-color:${statusCol.border}">
+            <span>Due: <strong>${t.dueDate ? t.dueDate.replace("T", " ") : "None"}</strong> · <strong>${repeatLabel(t)}</strong> · Rem: ${t.leadMinutes ?? 0}m</span>
+            <span class="truncate">Assignee: <strong>${t.assigneeEmail || ""}</strong></span>
+          </div>
+
+          <div class="flex items-center justify-between pt-0.5">
+            ${t.url ? `<a href="${t.url}" target="_blank" rel="noopener noreferrer" class="text-xs underline font-medium">Open link</a>` : "<span></span>"}
+            ${editable ? `
+              <div class="flex items-center gap-2.5">
+                <button onclick="openTaskModal('${t.id}')" class="text-xs font-medium hover:underline">Edit</button>
+                <button onclick="markTaskDone('${t.id}')" class="px-2 py-0.5 rounded bg-emerald-700 text-white text-xs font-medium hover:bg-emerald-800">Done</button>
+                <button onclick="deleteTask('${t.id}')" class="text-xs text-red-700 font-medium hover:underline">Del</button>
+              </div>
+            ` : `<span class="text-[11px] opacity-70">View only</span>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const container = document.getElementById("taskContainer");
+      if (!container || !currentUser) return;
+
+      const dashboardHtml = renderProjectDashboardHtml();
+
+      const visibleMilestones = Object.entries(milestones)
+        .filter(([, m]) => canAccessProject(m.projectId))
+        .filter(([, m]) => activeProjectId === "ALL" || m.projectId === activeProjectId)
+        .map(([id, m]) => ({ id, ...m, progress: calcMilestoneProgress(id) }));
+
+      const visibleTasks = getVisibleTasks();
+
+      if (viewMode === "list") {
+        container.className = "space-y-3 sm:space-y-5";
+        if (visibleMilestones.length === 0) {
+          container.innerHTML = `
+            ${dashboardHtml}
+            <div class="bg-white border rounded-xl p-5 text-center space-y-2">
+              <p class="text-xs sm:text-sm text-slate-600">No <strong>Milestones</strong> yet. Hierarchy: <em>Project › Milestone › Task › Checklist</em>.</p>
+              <button onclick="openMilestoneModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">+ Milestone</button>
+            </div>
+          `;
+          return;
+        }
+
+        const msColor = getPastelObj(buttonColors.addMilestone);
+        const taskBtnColor = getPastelObj(buttonColors.addTask);
+
+        container.innerHTML = dashboardHtml + visibleMilestones.map(m => {
+          const pName = projects[m.projectId]?.name || "Project";
+          const editable = canEditProject(m.projectId);
+          const mTasks = visibleTasks.filter(t => t.milestoneId === m.id);
+
+          return `
+            <div class="border rounded-xl p-3 sm:p-4 shadow-sm space-y-3 transition-colors"
+                 style="background-color:${msColor.bg};border-color:${msColor.border};color:${msColor.text}">
+              <div class="flex flex-wrap items-start justify-between gap-2 border-b pb-2.5" style="border-color:${msColor.border}">
+                <div class="space-y-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-1 text-[11px]">
+                    <span class="px-2 py-0.5 rounded bg-white/85 text-slate-800 font-semibold border" style="border-color:${msColor.border}">${pName}</span>
+                    <span class="px-2 py-0.5 rounded bg-white/85 font-semibold border" style="border-color:${msColor.border};color:${msColor.text}">Milestone</span>
+                    ${m.dueDate ? `<span class="opacity-85">Target: <strong>${m.dueDate.replace("T", " ")}</strong></span>` : ""}
+                  </div>
+                  <h3 class="text-sm sm:text-base font-bold break-words" style="color:${msColor.text}">${m.title}</h3>
+                  ${m.description ? `<p class="text-xs opacity-85 break-words">${m.description}</p>` : ""}
+                </div>
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                  <div class="text-right">
+                    <div class="text-xs font-bold" style="color:${msColor.text}">${m.progress}%</div>
+                    <div class="text-[10px] sm:text-[11px] opacity-75">${mTasks.length} Tasks</div>
+                  </div>
+                  ${editable ? `
+                    <button onclick="openTaskModal(null, '${m.id}')" class="px-2 py-1 text-[11px] sm:text-xs rounded-lg font-medium border shadow-2xs"
+                            style="background-color:${taskBtnColor.bg};color:${taskBtnColor.text};border-color:${taskBtnColor.border}">+ Task</button>
+                    <button onclick="openMilestoneModal('${m.id}')" class="text-[11px] sm:text-xs font-medium hover:underline">Edit</button>
+                    <button onclick="deleteMilestone('${m.id}')" class="text-[11px] sm:text-xs text-red-700 font-medium hover:underline">Del</button>
+                  ` : ""}
+                </div>
+              </div>
+
+              <div class="w-full bg-white/70 h-1.5 sm:h-2 rounded overflow-hidden">
+                <div class="h-full transition-all" style="width:${m.progress}%;background-color:${msColor.text}"></div>
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-3">
+                ${mTasks.length ? mTasks.map(renderTaskCard).join("") : `<p class="text-xs opacity-75 col-span-2">No Tasks under this Milestone yet.</p>`}
+              </div>
+            </div>
+          `;
+        }).join("");
+      } else if (viewMode === "kanban") {
+        container.className = "space-y-3 sm:space-y-4";
+        const cols = [
+          { status: "To Do", label: "1. To Do", colorKey: "todo" },
+          { status: "In Progress", label: "2. In Progress", colorKey: "inProgress" },
+          { status: "Done", label: "3. Done", colorKey: "done" }
+        ];
+        container.innerHTML = dashboardHtml + `<div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">` + cols.map(col => {
+          const items = visibleTasks.filter(t => (t.status || "To Do") === col.status);
+          const c = getPastelObj(kanbanColors[col.colorKey]);
+          return `
+            <div class="border rounded-xl p-2.5 sm:p-3 space-y-2.5 min-h-[200px] md:min-h-[340px] transition-colors"
+                 style="background-color:${c.bg};border-color:${c.border};color:${c.text}"
+                 ondragover="event.preventDefault()"
+                 ondrop="moveTaskStatus(event.dataTransfer.getData('text/plain'), '${col.status}')">
+              <div class="font-bold text-xs sm:text-sm flex items-center justify-between px-1">
+                <span>${col.label}</span>
+                <span class="bg-white/85 border px-2 py-0.5 rounded-full text-[11px] font-semibold" style="color:${c.text};border-color:${c.border}">${items.length}</span>
+              </div>
+              <div class="space-y-2">${items.map(renderTaskCard).join("")}</div>
+            </div>
+          `;
+        }).join("") + `</div>`;
+      } else {
+        container.className = "space-y-2";
+        const grouped = {};
+        visibleTasks.forEach(t => {
+          const day = t.dueDate ? t.dueDate.slice(0, 10) : "No due date";
+          grouped[day] = grouped[day] || [];
+          grouped[day].push(t);
+        });
+        const days = Object.keys(grouped).sort();
+        container.innerHTML = dashboardHtml + (days.length ? days.map(day => `
+          <div class="bg-white border rounded-xl p-2 sm:p-3 space-y-1.5">
+            <div class="flex items-center justify-between border-b pb-1">
+              <span class="font-bold text-xs text-blue-700">${day}</span>
+              <span class="text-[10px] text-slate-400 font-medium">${grouped[day].length}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">${grouped[day].map(t => {
+              const p = projects[t.projectId];
+              const editable = canEditProject(t.projectId);
+              const statusCol = getTaskStatusColorObj(t.status || "To Do");
+              const timeStr = (t.dueDate && t.dueDate.includes("T")) ? t.dueDate.split("T")[1].slice(0, 5) : "";
+              return `
+                <div class="border rounded-lg px-2 py-1.5 flex items-center justify-between gap-2 text-xs"
+                     style="background-color:${statusCol.bg};border-color:${statusCol.border};color:${statusCol.text}">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1 text-[10px] opacity-85 leading-tight">
+                      ${timeStr ? `<span class="font-semibold">${timeStr}</span>` : ""}
+                      <span class="font-medium">${repeatLabel(t)}</span>
+                      <span>·</span>
+                      <span class="truncate">${p?.name || ""}</span>
+                    </div>
+                    <div class="font-semibold text-xs truncate leading-snug">${t.title}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="text-[10px] font-bold">${t.progress}%</span>
+                    ${editable ? `<button onclick="openTaskModal('${t.id}')" class="text-[10px] underline">Edit</button>` : ""}
+                  </div>
+                </div>
+              `;
+            }).join("")}</div>
+          </div>
+        `).join("") : `<p class="text-xs text-slate-500">No scheduled Tasks.</p>`);
+      }
+    }
+
+    if (initFirebaseRuntime(firebaseConfig)) {
+      attachAuthListener();
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen overflow-x-hidden">
+  <div id="toast" class="hidden fixed bottom-3 right-3 z-50 bg-slate-900 text-white text-xs sm:text-sm px-3.5 py-2.5 rounded-lg shadow-lg"></div>
+  <input id="jsonRestoreInput" type="file" accept=".json,application/json" onchange="handleJsonRestoreFile(event)" class="hidden" />
+
+  <!-- AUTH -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-sm bg-white p-5 sm:p-6 rounded-2xl shadow-sm border space-y-3.5">
+      <div class="text-center space-y-0.5">
+        <h1 class="text-lg sm:text-xl font-bold text-slate-900">NotePro</h1>
+        <p class="text-[11px] sm:text-xs text-slate-500">Project · Milestone · Task · Checklist</p>
+      </div>
+      <input id="authEmail" type="email" placeholder="Email address" class="w-full border rounded-lg px-3 py-2 text-xs sm:text-sm" />
+      <input id="authPassword" type="password" placeholder="Password (min 6 characters)" class="w-full border rounded-lg px-3 py-2 text-xs sm:text-sm" />
+      <p id="authMessage" class="text-xs text-red-600"></p>
+      <div class="flex gap-2">
+        <button onclick="handleAuth('login')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-xs sm:text-sm font-medium">Sign In</button>
+        <button onclick="handleAuth('register')" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 py-2 rounded-lg text-xs sm:text-sm font-medium">Sign Up</button>
+      </div>
+      <button type="button" onclick="useLocalNow()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-xs font-medium">Use Local Storage Immediately</button>
+
+      <details class="border-t pt-2.5 text-xs">
+        <summary class="cursor-pointer font-medium text-slate-600 hover:text-slate-900">Firebase Cloud Config (Built-in default ready)</summary>
+        <div class="mt-2 space-y-2 bg-slate-50 p-2.5 rounded-xl border">
+          <input id="cfgApiKey" type="password" value="AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0" placeholder="Firebase Web API Key" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <input id="cfgDatabaseUrl" type="text" value="https://note-2be68-default-rtdb.asia-southeast1.firebasedatabase.app" placeholder="Database URL" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <input id="cfgProjectId" type="text" value="note-2be68" placeholder="Project ID" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <input id="cfgAuthDomain" type="text" value="note-2be68.firebaseapp.com" placeholder="Auth Domain" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <button type="button" onclick="saveFirebaseConfig(true)" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-1.5 rounded-lg text-xs font-medium">Save Firebase Config</button>
+        </div>
+      </details>
+
+      <div class="text-center pt-0.5">
+        <button type="button" onclick="handleForgotPassword()" class="text-xs text-blue-600 hover:underline">Forgot password? Send reset email</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="appScreen" class="hidden min-h-screen flex flex-col">
+    <header class="bg-white border-b px-2.5 sm:px-4 py-2 sm:py-3 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 sticky top-0 z-20">
+      <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+        <span class="font-bold text-blue-600 text-sm sm:text-base shrink-0">NotePro</span>
+        <span id="userEmailBadge" class="text-[11px] sm:text-xs bg-slate-100 text-slate-700 px-2 py-0.5 sm:py-1 rounded-full truncate max-w-[140px] sm:max-w-none"></span>
+        <span id="syncStatusBadge" class="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 shrink-0">Local Only</span>
+        <button onclick="forceCloudSyncNow()" title="Sync from Cloud now" class="px-2 py-0.5 sm:py-1 text-[10px] sm:text-xs rounded-lg border bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold shrink-0">Sync</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 w-full sm:w-auto justify-end">
+        <button onclick="setViewMode('list')" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">List</button>
+        <button onclick="setViewMode('kanban')" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">Kanban</button>
+        <button onclick="setViewMode('calendar')" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">Calendar</button>
+
+        <div class="inline-flex items-center gap-0.5 sm:gap-1">
+          <button id="topBtnAddProject" onclick="openProjectModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Project</button>
+          <span id="pickerAddProject"></span>
+        </div>
+
+        <div class="inline-flex items-center gap-0.5 sm:gap-1">
+          <button id="topBtnAddMilestone" onclick="openMilestoneModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Milestone</button>
+          <span id="pickerAddMilestone"></span>
+        </div>
+
+        <div class="inline-flex items-center gap-0.5 sm:gap-1">
+          <button id="topBtnAddTask" onclick="openTaskModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Task</button>
+          <span id="pickerAddTask"></span>
+        </div>
+
+        <button onclick="openSettingsModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-800 font-medium">Settings</button>
+        <button onclick="handleLogout()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800">Out</button>
+      </div>
+    </header>
+
+    <div class="flex-1 grid grid-cols-1 md:grid-cols-4">
+      <aside class="bg-slate-100 border-b md:border-b-0 md:border-r p-2.5 sm:p-4 space-y-2 sm:space-y-3.5 min-w-0">
+        <div class="text-[11px] text-slate-500 bg-white border rounded-xl p-2.5 space-y-1">
+          <div class="font-semibold text-slate-700">Hierarchy:</div>
+          <div class="text-slate-600 font-medium">Project › Milestone › Task › Checklist</div>
+        </div>
+        <div class="font-semibold text-xs sm:text-sm text-slate-800">Projects</div>
+        <div class="flex gap-1.5">
+          <input id="newProjectName" type="text" placeholder="New project..." class="flex-1 min-w-0 bg-white border rounded-lg px-2.5 py-1 text-xs sm:text-sm" />
+          <button onclick="createProjectFromSidebar()" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 sm:px-3 py-1 rounded-lg text-xs font-medium shrink-0">Add</button>
+        </div>
+        <div id="projectList" class="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible pb-1 md:pb-0"></div>
+      </aside>
+
+      <main class="md:col-span-3 p-2.5 sm:p-4 min-w-0">
+        <div id="taskContainer"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 space-y-3.5 max-h-[90vh] overflow-y-auto shadow-lg">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 class="font-bold text-sm sm:text-base">NotePro Settings</h3>
+        <button onclick="closeSettingsModal()" class="text-xs text-slate-500 hover:text-slate-800">✕</button>
+      </div>
+
+      <div class="space-y-2 bg-blue-50/70 p-3 rounded-xl border border-blue-200">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-blue-900">Phone & Home Screen Notifications</span>
+          <span id="pushPermissionStatus" class="text-[11px] font-semibold text-amber-700">Checking...</span>
+        </div>
+        <p class="text-[11px] text-slate-600">
+          Pin NotePro to your phone's Home Screen (<strong>Share → Add to Home Screen</strong> on iOS or <strong>Install App</strong> on Android), then tap below to receive reminders even when the app is closed.
+        </p>
+        <button type="button" onclick="requestPhoneNotificationsNow()" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">
+          Enable Phone Notifications
+        </button>
+      </div>
+
+      <div class="space-y-2 bg-slate-50 p-3 rounded-xl border">
+        <div class="text-xs font-bold text-slate-800">Firebase Cloud Config</div>
+        <p class="text-[11px] text-slate-500">Built-in config for project <strong>note-2be68</strong> is active automatically.</p>
+        <input id="cfgApiKey" type="password" placeholder="Firebase Web API Key" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="cfgDatabaseUrl" type="text" placeholder="Database URL" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <input id="cfgProjectId" type="text" placeholder="Project ID" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+        </div>
+        <input id="cfgAuthDomain" type="text" placeholder="Auth Domain" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" onclick="saveFirebaseConfig(false)" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-medium">Save Cloud Config</button>
+          <button type="button" onclick="clearFirebaseConfig()" class="px-3 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-700 font-medium">Reset Default</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-bold text-slate-700 uppercase tracking-wide">Action Buttons</div>
+        <div id="settingsBtnColorRows" class="space-y-2"></div>
+      </div>
+
+      <div class="border-t pt-3 space-y-2">
+        <div class="text-xs font-bold text-slate-700 uppercase tracking-wide">Kanban & Task Status Colors</div>
+        <div id="settingsKanbanColorRows" class="space-y-2"></div>
+      </div>
+
+      <div class="border-t pt-3 space-y-2 bg-slate-50 p-3 rounded-xl">
+        <div class="text-xs font-bold text-slate-800">Backup & Export</div>
+        <p class="text-[11px] text-slate-500">Download an Excel spreadsheet (.xls) or full JSON snapshot, or restore from a JSON file.</p>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" onclick="exportExcelBackup()" class="px-3 py-1.5 text-xs rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-medium">Download Excel (.xls)</button>
+          <button type="button" onclick="exportJsonBackup()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-medium">Download JSON</button>
+          <button type="button" onclick="triggerJsonRestore()" class="px-3 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-800 font-medium">Restore JSON</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t">
+        <button type="button" onclick="resetAllColorsToDefault()" class="px-3 py-1.5 text-xs rounded-lg border border-red-200 text-red-700 hover:bg-red-50 font-medium">Reset Default Colors</button>
+        <button type="button" onclick="closeSettingsModal()" class="px-4 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHARE MODAL -->
+  <div id="shareModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-4 sm:p-5 space-y-3 shadow-lg">
+      <h3 id="shareProjTitle" class="font-bold text-sm sm:text-base">Share Project</h3>
+      <input id="shareProjId" type="hidden" />
+      <div class="flex gap-1.5 sm:gap-2">
+        <input id="shareEmailInput" type="email" placeholder="Member email..." class="flex-1 min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm" />
+        <select id="shareRoleSelect" class="border rounded-lg px-2 py-1.5 text-xs sm:text-sm">
+          <option value="view">View</option>
+          <option value="edit">Edit</option>
+        </select>
+        <button onclick="addProjectMember()" class="bg-blue-600 text-white px-2.5 sm:px-3 rounded-lg text-xs font-medium shrink-0">Invite</button>
+      </div>
+      <div id="shareMembersList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+      <div class="flex justify-end pt-2 border-t">
+        <button onclick="closeShareModal()" class="px-4 py-1.5 text-xs rounded-lg bg-slate-200 font-medium">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROJECT MODAL -->
+  <div id="projectModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 space-y-2.5 max-h-[90vh] overflow-y-auto shadow-lg">
+      <h2 class="font-bold text-sm sm:text-base">Add Project</h2>
+      <div>
+        <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Project Name *</label>
+        <input id="modalProjectName" type="text" placeholder="Project name" class="w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5" />
+      </div>
+
+      <div class="border-t pt-2.5 space-y-2 bg-slate-50 p-2.5 sm:p-3 rounded-xl">
+        <div class="text-[11px] sm:text-xs font-semibold text-purple-800">Optional: Add Milestone</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
+          <input id="projOptMilestoneTitle" type="text" placeholder="Milestone title" class="w-full min-w-0 border rounded-lg px-2 py-1 text-xs bg-white" />
+          <input id="projOptMilestoneDue" type="datetime-local" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs bg-white" />
+        </div>
+
+        <div class="border-t pt-2 space-y-1.5">
+          <div class="text-[11px] sm:text-xs font-semibold text-blue-800">Optional: Add Task</div>
+          <input id="projOptTaskTitle" type="text" placeholder="Task title" class="w-full min-w-0 border rounded-lg px-2 py-1 text-xs bg-white" />
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <select id="projOptTaskPriority" class="w-full min-w-0 border rounded-lg px-1.5 py-1 text-xs bg-white">
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+            <select id="projOptTaskStatus" class="w-full min-w-0 border rounded-lg px-1.5 py-1 text-xs bg-white">
+              <option value="To Do">To Do</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Done">Done</option>
+            </select>
+            <select id="projOptTaskRepeat" onchange="toggleCustomRepeatInput('projOptTaskRepeat', 'projOptCustomRepeatWrap')" class="w-full min-w-0 border rounded-lg px-1.5 py-1 text-xs bg-white">
+              <option value="none">Once</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+              <option value="custom_every">Every...</option>
+            </select>
+            <input id="projOptTaskDue" type="datetime-local" class="w-full max-w-full border rounded-lg px-1.5 py-1 text-xs bg-white" />
+          </div>
+          <div id="projOptCustomRepeatWrap" class="hidden flex items-center gap-1.5 text-xs">
+            <span class="text-slate-600 font-medium">Every</span>
+            <input id="projOptTaskRepeatValue" type="number" min="1" value="3" class="w-16 border rounded-lg px-2 py-1 text-xs bg-white" />
+            <select id="projOptTaskRepeatUnit" class="border rounded-lg px-2 py-1 text-xs bg-white">
+              <option value="hour">hour(s)</option>
+              <option value="day" selected>day(s)</option>
+              <option value="week">week(s)</option>
+              <option value="month">month(s)</option>
+              <option value="year">year(s)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="border-t pt-2 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] sm:text-xs font-semibold text-emerald-800">Optional: Checklist</span>
+            <button type="button" onclick="addInlineChecklistRow('projOptChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">+ Item</button>
+          </div>
+          <div id="projOptChecklistList" class="space-y-1"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2.5 border-t">
+        <button onclick="closeProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button onclick="saveProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Project</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MILESTONE MODAL -->
+  <div id="milestoneModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 space-y-2.5 max-h-[90vh] overflow-y-auto shadow-lg">
+      <h2 class="font-bold text-sm sm:text-base">Add Milestone</h2>
+      <div>
+        <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Project *</label>
+        <select id="milestoneProjectId" class="w-full min-w-0 border rounded-lg px-2 py-1.5 text-xs sm:text-sm mt-0.5 bg-white"></select>
+      </div>
+      <div>
+        <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Milestone Title *</label>
+        <input id="milestoneTitle" type="text" placeholder="Milestone title" class="w-full min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5" />
+      </div>
+      <div>
+        <label class="text-[11px] sm:text-xs text-slate-500">Target Date</label>
+        <input id="milestoneDue" type="datetime-local" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs sm:text-sm mt-0.5" />
+      </div>
+      <div>
+        <label class="text-[11px] sm:text-xs text-slate-500">Description</label>
+        <textarea id="milestoneDesc" rows="2" placeholder="Description" class="w-full min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5"></textarea>
+      </div>
+
+      <div id="msInlineExtras" class="border-t pt-2.5 space-y-2 bg-slate-50 p-2.5 sm:p-3 rounded-xl">
+        <div class="text-[11px] sm:text-xs font-semibold text-blue-800">Optional: Add Task</div>
+        <input id="msOptTaskTitle" type="text" placeholder="Task title" class="w-full min-w-0 border rounded-lg px-2 py-1 text-xs bg-white" />
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <select id="msOptTaskPriority" class="w-full min-w-0 border rounded-lg px-1.5 py-1 text-xs bg-white">
+            <option value="High">High</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="Low">Low</option>
+          </select>
+          <select id="msOptTaskStatus" class="w-full min-w-0 border rounded-lg px-1.5 py-1 text-xs bg-white">
+            <option value="To Do">To Do</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Done">Done</option>
+          </select>
+          <select id="msOptTaskRepeat" onchange="toggleCustomRepeatInput('msOptTaskRepeat', 'msOptCustomRepeatWrap')" class="w-full min-w-0 border rounded-lg px-1.5 py-1 text-xs bg-white">
+            <option value="none">Once</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+            <option value="custom_every">Every...</option>
+          </select>
+          <input id="msOptTaskDue" type="datetime-local" class="w-full max-w-full border rounded-lg px-1.5 py-1 text-xs bg-white" />
+        </div>
+        <div id="msOptCustomRepeatWrap" class="hidden flex items-center gap-1.5 text-xs">
+          <span class="text-slate-600 font-medium">Every</span>
+          <input id="msOptTaskRepeatValue" type="number" min="1" value="3" class="w-16 border rounded-lg px-2 py-1 text-xs bg-white" />
+          <select id="msOptTaskRepeatUnit" class="border rounded-lg px-2 py-1 text-xs bg-white">
+            <option value="hour">hour(s)</option>
+            <option value="day" selected>day(s)</option>
+            <option value="week">week(s)</option>
+            <option value="month">month(s)</option>
+            <option value="year">year(s)</option>
+          </select>
+        </div>
+
+        <div class="border-t pt-2 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] sm:text-xs font-semibold text-emerald-800">Optional: Checklist</span>
+            <button type="button" onclick="addInlineChecklistRow('msOptChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">+ Item</button>
+          </div>
+          <div id="msOptChecklistList" class="space-y-1"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2.5 border-t">
+        <button onclick="closeMilestoneModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button onclick="saveMilestone()" class="px-3.5 py-1.5 text-xs rounded-lg bg-purple-700 text-white font-medium">Add Milestone</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TASK MODAL -->
+  <div id="taskModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 space-y-2.5 max-h-[90vh] overflow-y-auto shadow-lg">
+      <h2 class="font-bold text-sm sm:text-base">Add Task</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
+        <div class="min-w-0">
+          <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Project *</label>
+          <select id="taskProjectId" onchange="onTaskProjectChange()" class="w-full min-w-0 border rounded-lg px-2 py-1.5 text-xs sm:text-sm mt-0.5 bg-white"></select>
+        </div>
+        <div class="min-w-0">
+          <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Milestone *</label>
+          <select id="taskMilestoneId" class="w-full min-w-0 border rounded-lg px-2 py-1.5 text-xs sm:text-sm mt-0.5 bg-white"></select>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Task Title *</label>
+        <input id="taskTitle" type="text" placeholder="Task title" class="w-full min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5" />
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+        <div class="min-w-0">
+          <label class="text-[10px] sm:text-xs text-slate-500">Priority</label>
+          <select id="taskPriority" class="w-full min-w-0 border rounded-lg px-1.5 py-1.5 text-xs sm:text-sm mt-0.5 bg-white">
+            <option value="High">High</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+        <div class="min-w-0">
+          <label class="text-[10px] sm:text-xs text-slate-500">Status</label>
+          <select id="taskStatus" class="w-full min-w-0 border rounded-lg px-1.5 py-1.5 text-xs sm:text-sm mt-0.5 bg-white">
+            <option value="To Do">To Do</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Done">Done</option>
+          </select>
+        </div>
+        <div class="min-w-0">
+          <label class="text-[10px] sm:text-xs text-slate-500 font-medium">Repeat</label>
+          <select id="taskRepeat" onchange="toggleCustomRepeatInput('taskRepeat', 'taskCustomRepeatWrap')" class="w-full min-w-0 border rounded-lg px-1.5 py-1.5 text-xs sm:text-sm mt-0.5 bg-white">
+            <option value="none">Once</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+            <option value="custom_every">Every...</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="taskCustomRepeatWrap" class="hidden flex items-center gap-1.5 text-xs bg-slate-50 border rounded-lg px-2.5 py-1.5">
+        <span class="text-slate-600 font-medium">Every</span>
+        <input id="taskRepeatValue" type="number" min="1" value="3" class="w-16 border rounded-lg px-2 py-1 text-xs bg-white" />
+        <select id="taskRepeatUnit" class="border rounded-lg px-2 py-1 text-xs bg-white">
+          <option value="hour">hour(s)</option>
+          <option value="day" selected>day(s)</option>
+          <option value="week">week(s)</option>
+          <option value="month">month(s)</option>
+          <option value="year">year(s)</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
+        <div class="min-w-0">
+          <label class="text-[10px] sm:text-xs text-slate-500">Due Date</label>
+          <input id="taskDue" type="datetime-local" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs sm:text-sm mt-0.5 bg-white" />
+        </div>
+        <div class="min-w-0">
+          <label class="text-[10px] sm:text-xs text-slate-500">Reminder (min before)</label>
+          <input id="taskLeadMinutes" type="number" min="0" value="30" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs sm:text-sm mt-0.5 bg-white" />
+        </div>
+      </div>
+
+      <input id="taskAssignee" type="email" placeholder="Assignee email" class="w-full min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm" />
+      <input id="taskUrl" type="url" placeholder="Reference URL" class="w-full min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm" />
+      <textarea id="taskDesc" rows="2" placeholder="Notes" class="w-full min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm"></textarea>
+
+      <div class="border-t pt-2 space-y-1.5 bg-slate-50 p-2.5 sm:p-3 rounded-xl">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] sm:text-xs font-semibold text-emerald-800">Checklist (optional)</span>
+          <button type="button" onclick="addInlineChecklistRow('taskChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">+ Item</button>
+        </div>
+        <div id="taskChecklistList" class="space-y-1"></div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2.5 border-t">
+        <button onclick="closeTaskModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button onclick="saveTask()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Task</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
