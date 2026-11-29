@@ -49,10 +49,8 @@
       sendPasswordResetEmail, signOut, onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getDatabase, ref, set, push, update, remove, onValue, get
+      getDatabase, ref, set, push, update, remove, onValue
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
-    const CONFIG_STORAGE_KEY = "notepro_firebase_config_v2";
 
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0",
@@ -65,65 +63,26 @@
       measurementId: "G-SG6EWGD3YK"
     };
 
-    function loadSavedFirebaseConfig() {
-      try {
-        localStorage.removeItem("notepro_firebase_config_v1");
-        const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          return {
-            ...DEFAULT_FIREBASE_CONFIG,
-            ...parsed,
-            apiKey: (parsed.apiKey && parsed.apiKey.trim().startsWith("AIza"))
-              ? parsed.apiKey.trim()
-              : DEFAULT_FIREBASE_CONFIG.apiKey
-          };
-        }
-      } catch (_) {}
-      return { ...DEFAULT_FIREBASE_CONFIG };
-    }
-
-    let firebaseConfig = loadSavedFirebaseConfig();
     let app = null;
     let auth = null;
     let db = null;
     let activeSwRegistration = null;
     let dbListenersAttachedForUid = null;
     let firebaseInitError = "";
-
-    function hasRealApiKey(cfg) {
-      return Boolean(cfg && typeof cfg.apiKey === "string" && cfg.apiKey.trim().startsWith("AIza"));
-    }
-
-    function setFirebaseStatusBanner(text, isErr = false) {
-      const el = document.getElementById("firebaseConnectionStatus");
-      if (!el) return;
-      el.textContent = text;
-      el.className = isErr
-        ? "text-[11px] px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 text-center font-medium"
-        : "text-[11px] px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-center font-medium";
-    }
+    let registerConfirmVisible = false;
 
     function initFirebaseRuntime(cfg) {
       firebaseInitError = "";
-      if (!cfg || !cfg.databaseURL || !cfg.projectId || !hasRealApiKey(cfg)) {
-        app = null; auth = null; db = null;
-        firebaseInitError = "Thiếu API Key hợp lệ (AIza...) hoặc Database URL.";
-        setFirebaseStatusBanner("Firebase unavailable: " + firebaseInitError, true);
-        return false;
-      }
       try {
         const appName = "notepro_main";
         const existing = getApps().find(a => a.name === appName);
         app = existing ? getApp(appName) : initializeApp(cfg, appName);
         auth = getAuth(app);
         db = getDatabase(app);
-        setFirebaseStatusBanner(`Firebase Ready (${cfg.projectId}) · API Key OK`, false);
         return true;
       } catch (err) {
         app = null; auth = null; db = null;
         firebaseInitError = err?.message || "Lỗi khởi tạo Firebase";
-        setFirebaseStatusBanner("Firebase unavailable: " + firebaseInitError, true);
         return false;
       }
     }
@@ -168,6 +127,8 @@
     let showInlineColorPickers = false;
     let activeProjectId = "ALL";
     let viewMode = "list";
+    let calendarBucket = "all";
+    let selectedCalendarDay = null;
     let localMode = false;
     let reminderTimer = null;
 
@@ -181,8 +142,11 @@
 
     const showToast = (msg, isError = false) => {
       const toast = document.getElementById("toast");
+      if (!toast) return;
       toast.textContent = msg;
-      toast.className = `fixed bottom-3 right-3 z-50 text-white text-xs sm:text-sm px-3.5 py-2.5 rounded-lg shadow-lg max-w-xs sm:max-w-sm ${isError ? "bg-red-700" : "bg-slate-900"}`;
+      toast.className = `fixed bottom-4 left-3 right-3 sm:left-auto sm:right-4 z-[9999] text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-2xl sm:max-w-sm border ${
+        isError ? "bg-red-700 border-red-500" : "bg-slate-900 border-slate-700"
+      }`;
       toast.classList.remove("hidden");
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
@@ -192,43 +156,11 @@
       const badge = document.getElementById("syncStatusBadge");
       if (!badge) return;
       if (!localMode && currentUser && db) {
-        badge.textContent = "Cloud Synced";
+        badge.textContent = "Cloud Synced · Firebase";
         badge.className = "text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0";
       } else {
         badge.textContent = "Local Only";
         badge.className = "text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 shrink-0";
-      }
-    };
-
-    window.forceCloudSyncNow = async () => {
-      if (localMode || !currentUser || !db) {
-        return showToast("Đăng nhập tài khoản Firebase để đồng bộ đa thiết bị.", true);
-      }
-      try {
-        const [pSnap, mSnap, tSnap, sSnap] = await Promise.all([
-          get(ref(db, "projects")),
-          get(ref(db, "milestones")),
-          get(ref(db, "tasks")),
-          get(ref(db, `users/${currentUser.uid}/uiSettings`))
-        ]);
-        projects = pSnap.val() || {};
-        milestones = mSnap.val() || {};
-        tasks = tSnap.val() || {};
-        const saved = sSnap.val();
-        if (saved && typeof saved === "object") {
-          if (saved.buttonColors) buttonColors = { ...DEFAULT_BTN_COLORS, ...saved.buttonColors };
-          if (saved.kanbanColors) kanbanColors = { ...DEFAULT_KANBAN_COLORS, ...saved.kanbanColors };
-          if (typeof saved.colorSetupDone === "boolean") colorSetupDone = saved.colorSetupDone;
-        }
-        applyButtonColors();
-        renderColorPickers();
-        renderProjects();
-        renderAll();
-        syncTasksToBackgroundWorker();
-        updateSyncBadge();
-        showToast("Đã đồng bộ dữ liệu mới nhất từ Firebase Cloud.");
-      } catch (e) {
-        showDbPermissionHint(e);
       }
     };
 
@@ -271,6 +203,41 @@
     document.addEventListener("click", () => {
       document.querySelectorAll(".color-dropdown-menu").forEach(m => m.classList.add("hidden"));
     });
+
+    // Nhấn Enter / xuống dòng trên điện thoại để nhảy sang ô nhập tiếp theo
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      const target = e.target;
+      if (!target || !target.closest) return;
+
+      const isInputOrSelect = target.tagName === "INPUT" || target.tagName === "SELECT";
+      const isTextareaShortcut = target.tagName === "TEXTAREA" && (e.ctrlKey || e.metaKey);
+
+      if (!isInputOrSelect && !isTextareaShortcut) return;
+      if (target.type === "button" || target.type === "submit") return;
+
+      const container = target.closest("#authScreen, #projectModal, #milestoneModal, #taskModal, #shareModal, #settingsModal, aside") || document;
+      const focusables = Array.from(
+        container.querySelectorAll('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])')
+      ).filter(el => el.offsetParent !== null);
+
+      const idx = focusables.indexOf(target);
+      if (idx !== -1 && idx + 1 < focusables.length) {
+        e.preventDefault();
+        focusables[idx + 1].focus();
+      }
+    });
+
+    window.togglePasswordVisibility = (inputId, iconId) => {
+      const input = document.getElementById(inputId);
+      const icon = document.getElementById(iconId);
+      if (!input) return;
+      const isHidden = input.type === "password";
+      input.type = isHidden ? "text" : "password";
+      if (icon) {
+        icon.textContent = isHidden ? "🙈" : "👁";
+      }
+    };
 
     const loadLocalStore = () => {
       try {
@@ -347,57 +314,7 @@
       `;
     };
 
-    function populateFirebaseConfigInputs() {
-      document.querySelectorAll(".cfg-api-key").forEach(el => { el.value = firebaseConfig.apiKey || ""; });
-      document.querySelectorAll(".cfg-db-url").forEach(el => { el.value = firebaseConfig.databaseURL || ""; });
-      document.querySelectorAll(".cfg-project-id").forEach(el => { el.value = firebaseConfig.projectId || ""; });
-      document.querySelectorAll(".cfg-auth-domain").forEach(el => { el.value = firebaseConfig.authDomain || ""; });
-    }
-
-    window.saveFirebaseConfig = (fromAuthScreen = false) => {
-      const apiKey = (document.querySelector(fromAuthScreen ? "#authScreen .cfg-api-key" : "#settingsModal .cfg-api-key")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.apiKey;
-      const databaseURL = (document.querySelector(fromAuthScreen ? "#authScreen .cfg-db-url" : "#settingsModal .cfg-db-url")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.databaseURL;
-      const projectId = (document.querySelector(fromAuthScreen ? "#authScreen .cfg-project-id" : "#settingsModal .cfg-project-id")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.projectId;
-      const authDomain = (document.querySelector(fromAuthScreen ? "#authScreen .cfg-auth-domain" : "#settingsModal .cfg-auth-domain")?.value || "").trim() || `${projectId}.firebaseapp.com`;
-
-      firebaseConfig = {
-        ...firebaseConfig,
-        apiKey,
-        databaseURL,
-        projectId,
-        authDomain
-      };
-      try {
-        localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(firebaseConfig));
-      } catch (_) {}
-
-      populateFirebaseConfigInputs();
-      localMode = false;
-      dbListenersAttachedForUid = null;
-      const ok = initFirebaseRuntime(firebaseConfig);
-      if (!ok) {
-        showToast("Cấu hình Firebase không hợp lệ.", true);
-        return;
-      }
-      attachAuthListener();
-      updateSyncBadge();
-      if (!fromAuthScreen) {
-        document.getElementById("settingsModal").classList.add("hidden");
-      }
-      showToast("Đã lưu cấu hình Firebase Cloud.");
-    };
-
-    window.clearFirebaseConfig = () => {
-      firebaseConfig = { ...DEFAULT_FIREBASE_CONFIG };
-      try { localStorage.removeItem(CONFIG_STORAGE_KEY); } catch (_) {}
-      populateFirebaseConfigInputs();
-      initFirebaseRuntime(firebaseConfig);
-      updateSyncBadge();
-      showToast("Đã khôi phục cấu hình mặc định note-2be68.");
-    };
-
     window.openSettingsModal = () => {
-      populateFirebaseConfigInputs();
       updatePushStatusBadge();
 
       const btnWrap = document.getElementById("settingsBtnColorRows");
@@ -678,34 +595,6 @@
       syncColorPickerVisibility();
     }
 
-    const enableLocalFallback = (reasonMsg, customEmail = null) => {
-      localMode = true;
-      dbListenersAttachedForUid = null;
-      loadLocalStore();
-      showInlineColorPickers = !colorSetupDone;
-      const safeEmail = customEmail || currentUser?.email || "local@notepro.app";
-      currentUser = {
-        uid: "local_" + encodeKey(safeEmail),
-        email: safeEmail
-      };
-      document.getElementById("authScreen").classList.add("hidden");
-      document.getElementById("appScreen").classList.remove("hidden");
-      document.getElementById("userEmailBadge").textContent = `${currentUser.email} · Local`;
-      updateSyncBadge();
-      applyButtonColors();
-      renderColorPickers();
-      initBackgroundNotifications();
-      startReminderLoop();
-      renderProjects();
-      renderAll();
-      if (reasonMsg) showToast(reasonMsg, true);
-    };
-
-    window.useLocalNow = () => {
-      const typedEmail = (document.getElementById("authEmail")?.value || "").trim();
-      enableLocalFallback("Đang dùng Local Storage (chỉ trên máy này).", typedEmail || "local@notepro.app");
-    };
-
     const showDbPermissionHint = (err) => {
       const msg = String(err?.message || err || "");
       if (msg.toUpperCase().includes("PERMISSION_DENIED")) {
@@ -919,7 +808,7 @@
         badge.textContent = "Active";
         badge.className = "text-[11px] font-semibold text-emerald-700";
       } else if (p === "denied") {
-        badge.textContent = "Blocked";
+        badge.textContent = "Blocked (check site settings)";
         badge.className = "text-[11px] font-semibold text-red-600";
       } else {
         badge.textContent = "Pending Permission";
@@ -927,9 +816,28 @@
       }
     }
 
+    async function triggerSystemNotification(title, body, tag = "notepro_alert") {
+      showToast(`${title}: ${body}`);
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      try {
+        if (activeSwRegistration && typeof activeSwRegistration.showNotification === "function") {
+          await activeSwRegistration.showNotification(title, {
+            tag,
+            renotify: true,
+            body,
+            icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png"
+          });
+          return;
+        }
+      } catch (_) {}
+      try {
+        new Notification(title, { body, tag });
+      } catch (_) {}
+    }
+
     window.requestPhoneNotificationsNow = async () => {
       if (!("Notification" in window)) {
-        return showToast("Browser does not support notifications.", true);
+        return showToast("Trình duyệt này không hỗ trợ Notification.", true);
       }
       try {
         const perm = await Notification.requestPermission();
@@ -937,28 +845,37 @@
         if (perm === "granted") {
           await initBackgroundNotifications();
           syncTasksToBackgroundWorker();
-          if (activeSwRegistration) {
-            await activeSwRegistration.showNotification("NotePro", {
-              body: "Notifications enabled!",
-              icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png"
-            });
-          } else {
-            new Notification("NotePro", { body: "Notifications enabled!" });
-          }
-          showToast("Notifications enabled!");
+          await triggerSystemNotification("NotePro", "Đã bật thông báo trên điện thoại!", "notepro_enabled");
         } else {
-          showToast("Notification permission was not granted.", true);
+          showToast("Chưa được cấp quyền thông báo (hãy kiểm tra cài đặt trình duyệt).", true);
         }
       } catch (e) {
-        showToast(e?.message || "Could not enable notifications.", true);
+        showToast(e?.message || "Không thể bật thông báo.", true);
       }
     };
 
+    window.sendTestNotificationNow = async () => {
+      if (!("Notification" in window)) {
+        return showToast("Trình duyệt này không hỗ trợ Notification.", true);
+      }
+      if (Notification.permission === "default") {
+        const perm = await Notification.requestPermission();
+        updatePushStatusBadge();
+        if (perm !== "granted") {
+          return showToast("Chưa cấp quyền thông báo.", true);
+        }
+      } else if (Notification.permission === "denied") {
+        return showToast("Thông báo đang bị chặn trong cài đặt trình duyệt.", true);
+      }
+      await initBackgroundNotifications();
+      await triggerSystemNotification("NotePro Test", "Thông báo thử nghiệm trên điện thoại đang hoạt động.", "notepro_test_" + Date.now());
+    };
+
     async function initBackgroundNotifications() {
+      updatePushStatusBadge();
       if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
       if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
       try {
-        updatePushStatusBadge();
         if (Notification.permission !== "granted") return;
 
         const swCode = `
@@ -969,7 +886,7 @@
             event.waitUntil(
               self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsArr) => {
                 if (clientsArr.length > 0) return clientsArr[0].focus();
-                return self.clients.openWindow("/");
+                return self.clients.openWindow(self.registration.scope || "/");
               })
             );
           });
@@ -978,6 +895,7 @@
         const blob = new Blob([swCode], { type: "application/javascript" });
         const swUrl = URL.createObjectURL(blob);
         activeSwRegistration = await navigator.serviceWorker.register(swUrl);
+        await navigator.serviceWorker.ready;
         syncTasksToBackgroundWorker();
       } catch (_) {}
     }
@@ -1004,20 +922,7 @@
           }
 
           if (shouldNotify) {
-            showToast(`NotePro: ${t.title} (${repeatLabel(t)})`);
-            if ("Notification" in window && Notification.permission === "granted") {
-              try {
-                if (activeSwRegistration) {
-                  await activeSwRegistration.showNotification("NotePro", {
-                    tag: `notepro_${taskId}`,
-                    body: `${t.title} (${repeatLabel(t)})`,
-                    icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png"
-                  });
-                } else {
-                  new Notification("NotePro", { body: `${t.title} (${repeatLabel(t)})` });
-                }
-              } catch (_) {}
-            }
+            await triggerSystemNotification("NotePro", `${t.title} (${repeatLabel(t)})`, `notepro_${taskId}`);
             try {
               await dbUpdate(`tasks/${taskId}`, { lastNotifiedAt: now });
             } catch (_) {}
@@ -1086,7 +991,6 @@
           dbListenersAttachedForUid = null;
           authScreen.classList.remove("hidden");
           appScreen.classList.add("hidden");
-          setFirebaseStatusBanner(`Firebase Ready (${firebaseConfig.projectId}) · Hãy đăng nhập hoặc đăng ký`, false);
           return;
         }
         localMode = false;
@@ -1105,23 +1009,36 @@
     window.handleAuth = async (mode) => {
       const email = document.getElementById("authEmail").value.trim();
       const pass = document.getElementById("authPassword").value;
+      const cfmWrap = document.getElementById("authConfirmWrap");
+      const cfmInput = document.getElementById("authConfirmPassword");
       const errEl = document.getElementById("authMessage");
       errEl.textContent = "";
       errEl.className = "text-xs text-red-600";
 
-      const typedApiKey = (document.querySelector("#authScreen .cfg-api-key")?.value || "").trim();
-      if (typedApiKey && typedApiKey.startsWith("AIza")) {
-        firebaseConfig.apiKey = typedApiKey;
-        try { localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(firebaseConfig)); } catch (_) {}
+      if (mode === "register") {
+        if (!registerConfirmVisible) {
+          registerConfirmVisible = true;
+          cfmWrap.classList.remove("hidden");
+          cfmInput.value = "";
+          cfmInput.focus();
+          errEl.className = "text-xs text-blue-600";
+          errEl.textContent = "Nhập lại mật khẩu để xác nhận tạo tài khoản.";
+          return;
+        }
+        if (pass !== cfmInput.value) {
+          errEl.textContent = "Mật khẩu xác nhận không khớp.";
+          cfmInput.focus();
+          return;
+        }
       }
 
       if (!auth || !db) {
-        initFirebaseRuntime(firebaseConfig);
+        initFirebaseRuntime(DEFAULT_FIREBASE_CONFIG);
         attachAuthListener();
       }
 
       if (!auth || !db) {
-        errEl.textContent = "Firebase unavailable: " + (firebaseInitError || "Kiểm tra lại cấu hình.");
+        errEl.textContent = "Firebase unavailable: " + (firebaseInitError || "Kiểm tra lại kết nối.");
         return;
       }
       if (!email || !pass) {
@@ -1130,8 +1047,14 @@
       }
       try {
         localMode = false;
-        if (mode === "login") await signInWithEmailAndPassword(auth, email, pass);
-        else await createUserWithEmailAndPassword(auth, email, pass);
+        if (mode === "login") {
+          await signInWithEmailAndPassword(auth, email, pass);
+        } else {
+          await createUserWithEmailAndPassword(auth, email, pass);
+          registerConfirmVisible = false;
+          cfmWrap.classList.add("hidden");
+          cfmInput.value = "";
+        }
       } catch (e) {
         errEl.textContent = e?.message || "Đăng nhập/đăng ký thất bại.";
       }
@@ -1141,7 +1064,7 @@
       const email = document.getElementById("authEmail").value.trim();
       const msgEl = document.getElementById("authMessage");
       if (!auth) {
-        initFirebaseRuntime(firebaseConfig);
+        initFirebaseRuntime(DEFAULT_FIREBASE_CONFIG);
         attachAuthListener();
       }
       if (!auth) {
@@ -1166,6 +1089,11 @@
 
     window.handleLogout = () => {
       dbListenersAttachedForUid = null;
+      registerConfirmVisible = false;
+      document.getElementById("authConfirmWrap")?.classList.add("hidden");
+      if (document.getElementById("authConfirmPassword")) {
+        document.getElementById("authConfirmPassword").value = "";
+      }
       if (localMode) {
         localMode = false;
         currentUser = null;
@@ -1405,12 +1333,28 @@
 
     window.selectProject = (id) => {
       activeProjectId = id;
+      selectedCalendarDay = null;
       renderProjects();
       renderAll();
     };
 
     window.setViewMode = (mode) => {
       viewMode = mode;
+      if (mode !== "calendar") {
+        selectedCalendarDay = null;
+      }
+      renderAll();
+    };
+
+    window.setCalendarBucket = (bucket) => {
+      calendarBucket = bucket;
+      selectedCalendarDay = null;
+      renderAll();
+    };
+
+    window.openCalendarForDay = (dayStr) => {
+      viewMode = "calendar";
+      selectedCalendarDay = dayStr;
       renderAll();
     };
 
@@ -1775,6 +1719,22 @@
       });
     }
 
+    function getLocalTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function getDateBucket(dayStr) {
+      if (!dayStr || dayStr === "No due date") return "future";
+      const todayStr = getLocalTodayStr();
+      if (dayStr < todayStr) return "past";
+      if (dayStr === todayStr) return "today";
+      return "future";
+    }
+
     function renderProjectDashboardHtml() {
       const accessibleIds = Object.keys(projects).filter(canAccessProject);
       if (accessibleIds.length === 0) return "";
@@ -1790,6 +1750,10 @@
         const msCount = Object.values(milestones).filter(m => m.projectId === id).length;
         const pTasks = Object.values(tasks).filter(t => t.projectId === id);
         const doneTasks = pTasks.filter(t => t.status === "Done" || calcTaskProgress(t) === 100).length;
+        const scheduledDays = Array.from(new Set(
+          pTasks.map(t => t.dueDate ? t.dueDate.slice(0, 10) : "").filter(Boolean)
+        )).sort();
+
         return `
           <div onclick="selectProject('${id}')" class="cursor-pointer bg-slate-50 hover:bg-blue-50/60 border border-slate-200 rounded-xl p-2.5 sm:p-3 space-y-1.5 transition-colors">
             <div class="flex items-center justify-between gap-2">
@@ -1803,6 +1767,15 @@
               <span>${msCount} Milestones</span>
               <span>${doneTasks}/${pTasks.length} Tasks Done</span>
             </div>
+            ${scheduledDays.length ? `
+              <div class="flex flex-wrap gap-1 pt-1 border-t border-slate-200/70" onclick="event.stopPropagation()">
+                ${scheduledDays.slice(0, 4).map(d => `
+                  <button type="button" onclick="openCalendarForDay('${d}')" class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100/80 hover:bg-blue-200 text-blue-800 font-medium">
+                    📅 ${d}
+                  </button>
+                `).join("")}
+              </div>
+            ` : ""}
           </div>
         `;
       }).join("");
@@ -1844,6 +1817,7 @@
       const badgeColor = t.priority === "High"
         ? "bg-red-100 text-red-700"
         : (t.priority === "Low" ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-700");
+      const taskDay = t.dueDate ? t.dueDate.slice(0, 10) : "";
 
       return `
         <div class="border rounded-lg p-2.5 sm:p-3 space-y-2 shadow-2xs transition-colors"
@@ -1856,6 +1830,7 @@
                 <span class="px-1.5 py-0.5 rounded font-medium ${badgeColor}">${t.priority || "Medium"}</span>
                 <span class="px-1.5 py-0.5 rounded bg-white/85 font-semibold border" style="border-color:${statusCol.border};color:${statusCol.text}">${t.status || "To Do"}</span>
                 <span class="px-1.5 py-0.5 rounded bg-white/85 text-indigo-800 font-medium border border-indigo-200">${repeatLabel(t)}</span>
+                ${taskDay ? `<button type="button" onclick="openCalendarForDay('${taskDay}')" class="px-1.5 py-0.5 rounded bg-white/85 text-blue-800 font-semibold border border-blue-200 hover:bg-blue-50">📅 ${taskDay}</button>` : ""}
                 ${p ? `<span class="opacity-80 truncate">${p.name}</span>` : ""}
                 ${m ? `<span class="opacity-70 truncate">› ${m.title}</span>` : ""}
               </div>
@@ -1902,6 +1877,103 @@
       `;
     }
 
+    function renderCalendarView(dashboardHtml, visibleTasks) {
+      const todayStr = getLocalTodayStr();
+      const grouped = {};
+      visibleTasks.forEach(t => {
+        const day = t.dueDate ? t.dueDate.slice(0, 10) : "No due date";
+        grouped[day] = grouped[day] || [];
+        grouped[day].push(t);
+      });
+
+      const allDays = Object.keys(grouped).sort();
+      const pastDays = allDays.filter(d => d !== "No due date" && d < todayStr);
+      const todayDays = allDays.filter(d => d === todayStr);
+      const futureDays = allDays.filter(d => d === "No due date" || d > todayStr);
+
+      let filteredDays = allDays;
+      if (selectedCalendarDay && grouped[selectedCalendarDay]) {
+        filteredDays = [selectedCalendarDay];
+      } else if (calendarBucket === "past") {
+        filteredDays = pastDays;
+      } else if (calendarBucket === "today") {
+        filteredDays = todayDays;
+      } else if (calendarBucket === "future") {
+        filteredDays = futureDays;
+      }
+
+      const bucketBtnClass = (b) =>
+        `px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+          (!selectedCalendarDay && calendarBucket === b)
+            ? "bg-blue-600 text-white border-blue-600"
+            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+        }`;
+
+      const daysHtml = filteredDays.length ? filteredDays.map(day => {
+        const bucket = getDateBucket(day);
+        const badgeLabel = day === "No due date" ? "Future / Unscheduled" : (bucket === "past" ? "Past" : (bucket === "today" ? "Today" : "Future"));
+        const badgeStyle = bucket === "past"
+          ? "bg-slate-200 text-slate-700"
+          : (bucket === "today" ? "bg-emerald-100 text-emerald-800" : "bg-blue-100 text-blue-800");
+
+        return `
+          <div class="bg-white border rounded-xl p-2.5 sm:p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2 border-b pb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-xs sm:text-sm text-slate-900">${day}</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${badgeStyle}">${badgeLabel}</span>
+              </div>
+              <span class="text-[11px] text-slate-500 font-medium">${grouped[day].length} task(s)</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${grouped[day].map(t => {
+              const p = projects[t.projectId];
+              const m = milestones[t.milestoneId];
+              const editable = canEditProject(t.projectId);
+              const statusCol = getTaskStatusColorObj(t.status || "To Do");
+              const timeStr = (t.dueDate && t.dueDate.includes("T")) ? t.dueDate.split("T")[1].slice(0, 5) : "";
+              return `
+                <div class="border rounded-lg p-2 flex items-center justify-between gap-2 text-xs"
+                     style="background-color:${statusCol.bg};border-color:${statusCol.border};color:${statusCol.text}">
+                  <div class="min-w-0 flex-1 space-y-0.5">
+                    <div class="flex items-center gap-1 text-[10px] opacity-85 leading-tight">
+                      ${timeStr ? `<span class="font-bold">${timeStr}</span>` : ""}
+                      <span class="font-medium">${repeatLabel(t)}</span>
+                      <span>·</span>
+                      <span class="truncate">${p?.name || ""}</span>
+                    </div>
+                    <div class="font-semibold text-xs truncate leading-snug">${t.title}</div>
+                    ${m ? `<div class="text-[10px] opacity-75 truncate">Milestone: ${m.title}</div>` : ""}
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="text-[10px] font-bold">${t.progress}%</span>
+                    ${editable ? `<button onclick="openTaskModal('${t.id}')" class="text-[10px] underline font-medium">Edit</button>` : ""}
+                  </div>
+                </div>
+              `;
+            }).join("")}</div>
+          </div>
+        `;
+      }).join("") : `<div class="bg-white border rounded-xl p-5 text-center text-xs sm:text-sm text-slate-500">No tasks in this calendar section.</div>`;
+
+      return `
+        ${dashboardHtml}
+        <div class="bg-white border rounded-xl p-2.5 sm:p-3 mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="setCalendarBucket('all')" class="${bucketBtnClass('all')}">All (${allDays.length})</button>
+            <button type="button" onclick="setCalendarBucket('past')" class="${bucketBtnClass('past')}">Past (${pastDays.length})</button>
+            <button type="button" onclick="setCalendarBucket('today')" class="${bucketBtnClass('today')}">Today (${todayDays.length})</button>
+            <button type="button" onclick="setCalendarBucket('future')" class="${bucketBtnClass('future')}">Future (${futureDays.length})</button>
+          </div>
+          ${selectedCalendarDay ? `
+            <button type="button" onclick="selectedCalendarDay = null; renderAll();" class="text-xs text-blue-600 font-semibold hover:underline">
+              Showing ${selectedCalendarDay} · Show all
+            </button>
+          ` : `<span class="text-[11px] text-slate-400">Today: ${todayStr}</span>`}
+        </div>
+        <div class="space-y-2.5">${daysHtml}</div>
+      `;
+    }
+
     function renderAll() {
       const container = document.getElementById("taskContainer");
       if (!container || !currentUser) return;
@@ -1935,6 +2007,7 @@
           const pName = projects[m.projectId]?.name || "Project";
           const editable = canEditProject(m.projectId);
           const mTasks = visibleTasks.filter(t => t.milestoneId === m.id);
+          const msDay = m.dueDate ? m.dueDate.slice(0, 10) : "";
 
           return `
             <div class="border rounded-xl p-3 sm:p-4 shadow-sm space-y-3 transition-colors"
@@ -1944,7 +2017,7 @@
                   <div class="flex flex-wrap items-center gap-1 text-[11px]">
                     <span class="px-2 py-0.5 rounded bg-white/85 text-slate-800 font-semibold border" style="border-color:${msColor.border}">${pName}</span>
                     <span class="px-2 py-0.5 rounded bg-white/85 font-semibold border" style="border-color:${msColor.border};color:${msColor.text}">Milestone</span>
-                    ${m.dueDate ? `<span class="opacity-85">Target: <strong>${m.dueDate.replace("T", " ")}</strong></span>` : ""}
+                    ${m.dueDate ? `<button type="button" onclick="openCalendarForDay('${msDay}')" class="px-2 py-0.5 rounded bg-white/85 text-blue-800 font-semibold border border-blue-200 hover:bg-blue-50">📅 ${m.dueDate.replace("T", " ")}</button>` : ""}
                   </div>
                   <h3 class="text-sm sm:text-base font-bold break-words" style="color:${msColor.text}">${m.title}</h3>
                   ${m.description ? `<p class="text-xs opacity-85 break-words">${m.description}</p>` : ""}
@@ -1997,89 +2070,44 @@
           `;
         }).join("") + `</div>`;
       } else {
-        container.className = "space-y-2";
-        const grouped = {};
-        visibleTasks.forEach(t => {
-          const day = t.dueDate ? t.dueDate.slice(0, 10) : "No due date";
-          grouped[day] = grouped[day] || [];
-          grouped[day].push(t);
-        });
-        const days = Object.keys(grouped).sort();
-        container.innerHTML = dashboardHtml + (days.length ? days.map(day => `
-          <div class="bg-white border rounded-xl p-2 sm:p-3 space-y-1.5">
-            <div class="flex items-center justify-between border-b pb-1">
-              <span class="font-bold text-xs text-blue-700">${day}</span>
-              <span class="text-[10px] text-slate-400 font-medium">${grouped[day].length}</span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">${grouped[day].map(t => {
-              const p = projects[t.projectId];
-              const editable = canEditProject(t.projectId);
-              const statusCol = getTaskStatusColorObj(t.status || "To Do");
-              const timeStr = (t.dueDate && t.dueDate.includes("T")) ? t.dueDate.split("T")[1].slice(0, 5) : "";
-              return `
-                <div class="border rounded-lg px-2 py-1.5 flex items-center justify-between gap-2 text-xs"
-                     style="background-color:${statusCol.bg};border-color:${statusCol.border};color:${statusCol.text}">
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-1 text-[10px] opacity-85 leading-tight">
-                      ${timeStr ? `<span class="font-semibold">${timeStr}</span>` : ""}
-                      <span class="font-medium">${repeatLabel(t)}</span>
-                      <span>·</span>
-                      <span class="truncate">${p?.name || ""}</span>
-                    </div>
-                    <div class="font-semibold text-xs truncate leading-snug">${t.title}</div>
-                  </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="text-[10px] font-bold">${t.progress}%</span>
-                    ${editable ? `<button onclick="openTaskModal('${t.id}')" class="text-[10px] underline">Edit</button>` : ""}
-                  </div>
-                </div>
-              `;
-            }).join("")}</div>
-          </div>
-        `).join("") : `<p class="text-xs text-slate-500">No scheduled Tasks.</p>`);
+        container.className = "space-y-2.5";
+        container.innerHTML = renderCalendarView(dashboardHtml, visibleTasks);
       }
     }
 
-    populateFirebaseConfigInputs();
-    if (initFirebaseRuntime(firebaseConfig)) {
+    if (initFirebaseRuntime(DEFAULT_FIREBASE_CONFIG)) {
       attachAuthListener();
     }
   </script>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen overflow-x-hidden">
-  <div id="toast" class="hidden fixed bottom-3 right-3 z-50 bg-slate-900 text-white text-xs sm:text-sm px-3.5 py-2.5 rounded-lg shadow-lg"></div>
+  <div id="toast" class="hidden fixed bottom-4 left-3 right-3 sm:left-auto sm:right-4 z-[9999] bg-slate-900 text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-2xl sm:max-w-sm border border-slate-700"></div>
   <input id="jsonRestoreInput" type="file" accept=".json,application/json" onchange="handleJsonRestoreFile(event)" class="hidden" />
 
   <!-- AUTH -->
   <div id="authScreen" class="min-h-screen flex items-center justify-center p-3 sm:p-4">
     <div class="w-full max-w-sm bg-white p-5 sm:p-6 rounded-2xl shadow-sm border space-y-3.5">
-      <div class="text-center space-y-0.5">
+      <div class="text-center">
         <h1 class="text-lg sm:text-xl font-bold text-slate-900">NotePro</h1>
-        <p class="text-[11px] sm:text-xs text-slate-500">Project · Milestone · Task · Checklist</p>
-      </div>
-      <div id="firebaseConnectionStatus" class="text-[11px] px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-center font-medium">
-        Initializing Firebase...
       </div>
       <input id="authEmail" type="email" placeholder="Email address" class="w-full border rounded-lg px-3 py-2 text-xs sm:text-sm" />
-      <input id="authPassword" type="password" placeholder="Password (min 6 characters)" class="w-full border rounded-lg px-3 py-2 text-xs sm:text-sm" />
+      <div class="relative flex items-center">
+        <input id="authPassword" type="password" placeholder="Password (min 6 characters)" class="w-full border rounded-lg pl-3 pr-10 py-2 text-xs sm:text-sm" />
+        <button type="button" onclick="togglePasswordVisibility('authPassword', 'authPasswordEye')" title="Show/hide password" class="absolute right-2.5 text-slate-500 hover:text-slate-800 text-sm px-1">
+          <span id="authPasswordEye">👁</span>
+        </button>
+      </div>
+      <div id="authConfirmWrap" class="hidden relative flex items-center">
+        <input id="authConfirmPassword" type="password" placeholder="Confirm password" class="w-full border rounded-lg pl-3 pr-10 py-2 text-xs sm:text-sm" />
+        <button type="button" onclick="togglePasswordVisibility('authConfirmPassword', 'authConfirmEye')" title="Show/hide confirm password" class="absolute right-2.5 text-slate-500 hover:text-slate-800 text-sm px-1">
+          <span id="authConfirmEye">👁</span>
+        </button>
+      </div>
       <p id="authMessage" class="text-xs text-red-600"></p>
       <div class="flex gap-2">
         <button onclick="handleAuth('login')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-xs sm:text-sm font-medium">Sign In</button>
         <button onclick="handleAuth('register')" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 py-2 rounded-lg text-xs sm:text-sm font-medium">Sign Up</button>
       </div>
-      <button type="button" onclick="useLocalNow()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-xs font-medium">Use Local Storage Immediately</button>
-
-      <details class="border-t pt-2.5 text-xs">
-        <summary class="cursor-pointer font-medium text-slate-600 hover:text-slate-900">Firebase Cloud Config (API Key đã gắn sẵn)</summary>
-        <div class="mt-2 space-y-2 bg-slate-50 p-2.5 rounded-xl border">
-          <input type="text" value="AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0" placeholder="Firebase Web API Key" class="cfg-api-key w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white font-mono" />
-          <input type="text" value="https://note-2be68-default-rtdb.asia-southeast1.firebasedatabase.app" placeholder="Database URL" class="cfg-db-url w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-          <input type="text" value="note-2be68" placeholder="Project ID" class="cfg-project-id w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-          <input type="text" value="note-2be68.firebaseapp.com" placeholder="Auth Domain" class="cfg-auth-domain w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-          <button type="button" onclick="saveFirebaseConfig(true)" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-1.5 rounded-lg text-xs font-medium">Save Firebase Config</button>
-        </div>
-      </details>
-
       <div class="text-center pt-0.5">
         <button type="button" onclick="handleForgotPassword()" class="text-xs text-blue-600 hover:underline">Forgot password? Send reset email</button>
       </div>
@@ -2093,7 +2121,6 @@
         <span class="font-bold text-blue-600 text-sm sm:text-base shrink-0">NotePro</span>
         <span id="userEmailBadge" class="text-[11px] sm:text-xs bg-slate-100 text-slate-700 px-2 py-0.5 sm:py-1 rounded-full truncate max-w-[140px] sm:max-w-none"></span>
         <span id="syncStatusBadge" class="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 shrink-0">Local Only</span>
-        <button onclick="forceCloudSyncNow()" title="Sync from Cloud now" class="px-2 py-0.5 sm:py-1 text-[10px] sm:text-xs rounded-lg border bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold shrink-0">Sync</button>
       </div>
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 w-full sm:w-auto justify-end">
         <button onclick="setViewMode('list')" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">List</button>
@@ -2156,23 +2183,13 @@
         <p class="text-[11px] text-slate-600">
           Pin NotePro to your phone's Home Screen (<strong>Share → Add to Home Screen</strong> on iOS or <strong>Install App</strong> on Android), then tap below to receive reminders.
         </p>
-        <button type="button" onclick="requestPhoneNotificationsNow()" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">
-          Enable Phone Notifications
-        </button>
-      </div>
-
-      <div class="space-y-2 bg-slate-50 p-3 rounded-xl border">
-        <div class="text-xs font-bold text-slate-800">Firebase Cloud Config</div>
-        <p class="text-[11px] text-slate-500">Built-in config for project <strong>note-2be68</strong> is active automatically.</p>
-        <input type="text" placeholder="Firebase Web API Key" class="cfg-api-key w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white font-mono" />
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input type="text" placeholder="Database URL" class="cfg-db-url border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-          <input type="text" placeholder="Project ID" class="cfg-project-id border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-        </div>
-        <input type="text" placeholder="Auth Domain" class="cfg-auth-domain w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-        <div class="flex flex-wrap gap-2 pt-1">
-          <button type="button" onclick="saveFirebaseConfig(false)" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-medium">Save Cloud Config</button>
-          <button type="button" onclick="clearFirebaseConfig()" class="px-3 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-700 font-medium">Reset Default</button>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="requestPhoneNotificationsNow()" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">
+            Enable Phone Notifications
+          </button>
+          <button type="button" onclick="sendTestNotificationNow()" class="px-3 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-800 font-medium">
+            Test Notification
+          </button>
         </div>
       </div>
 
