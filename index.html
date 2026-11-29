@@ -43,22 +43,19 @@
     input[type="datetime-local"] { min-width: 0; max-width: 100%; }
   </style>
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
       getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
       sendPasswordResetEmail, signOut, onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getDatabase, ref, set, push, update, remove, onValue
+      getDatabase, ref, set, push, update, remove, onValue, get
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-    import {
-      getMessaging, getToken, onMessage
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
-    const CONFIG_STORAGE_KEY = "notepro_firebase_config_v1";
+    const CONFIG_STORAGE_KEY = "notepro_firebase_config_v2";
 
     const DEFAULT_FIREBASE_CONFIG = {
-      apiKey: "AIzaSyDummyFallbackKeyForNoteProApp",
+      apiKey: "AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0",
       authDomain: "note-2be68.firebaseapp.com",
       databaseURL: "https://note-2be68-default-rtdb.asia-southeast1.firebasedatabase.app",
       projectId: "note-2be68",
@@ -67,17 +64,19 @@
       appId: "1:450365825272:web:de2ef32a3c8ed2c1ef9b0d",
       measurementId: "G-SG6EWGD3YK"
     };
-    const VAPID_KEY = "BEMKMtRQysX_wZeB6mnDza0zR1cTRej6DvAFQiWJoZSlXBXsiUsTZOg3U9vxZB9tRW5eIGUVpgaJwtjqnjhZxXQ";
 
     function loadSavedFirebaseConfig() {
       try {
+        localStorage.removeItem("notepro_firebase_config_v1");
         const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           return {
             ...DEFAULT_FIREBASE_CONFIG,
             ...parsed,
-            apiKey: parsed.apiKey || DEFAULT_FIREBASE_CONFIG.apiKey
+            apiKey: (parsed.apiKey && parsed.apiKey.trim().startsWith("AIza"))
+              ? parsed.apiKey.trim()
+              : DEFAULT_FIREBASE_CONFIG.apiKey
           };
         }
       } catch (_) {}
@@ -88,34 +87,44 @@
     let app = null;
     let auth = null;
     let db = null;
-    let messaging = null;
     let activeSwRegistration = null;
+    let dbListenersAttachedForUid = null;
+    let firebaseInitError = "";
+
+    function hasRealApiKey(cfg) {
+      return Boolean(cfg && typeof cfg.apiKey === "string" && cfg.apiKey.trim().startsWith("AIza"));
+    }
+
+    function setFirebaseStatusBanner(text, isErr = false) {
+      const el = document.getElementById("firebaseConnectionStatus");
+      if (!el) return;
+      el.textContent = text;
+      el.className = isErr
+        ? "text-[11px] px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 text-center font-medium"
+        : "text-[11px] px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-center font-medium";
+    }
 
     function initFirebaseRuntime(cfg) {
-      if (!cfg || !cfg.databaseURL || !cfg.projectId) {
-        app = null; auth = null; db = null; messaging = null;
+      firebaseInitError = "";
+      if (!cfg || !cfg.databaseURL || !cfg.projectId || !hasRealApiKey(cfg)) {
+        app = null; auth = null; db = null;
+        firebaseInitError = "Thiếu API Key hợp lệ (AIza...) hoặc Database URL.";
+        setFirebaseStatusBanner("Firebase unavailable: " + firebaseInitError, true);
         return false;
       }
-      const effectiveCfg = {
-        ...cfg,
-        apiKey: cfg.apiKey || DEFAULT_FIREBASE_CONFIG.apiKey
-      };
       try {
-        app = initializeApp(effectiveCfg, "notepro_" + btoa(effectiveCfg.apiKey + "_" + effectiveCfg.projectId).slice(0, 14));
+        const appName = "notepro_main";
+        const existing = getApps().find(a => a.name === appName);
+        app = existing ? getApp(appName) : initializeApp(cfg, appName);
         auth = getAuth(app);
         db = getDatabase(app);
-        try { messaging = getMessaging(app); } catch (_) { messaging = null; }
+        setFirebaseStatusBanner(`Firebase Ready (${cfg.projectId}) · API Key OK`, false);
         return true;
-      } catch (_) {
-        try {
-          app = initializeApp(effectiveCfg);
-          auth = getAuth(app);
-          db = getDatabase(app);
-          try { messaging = getMessaging(app); } catch (_) { messaging = null; }
-          return true;
-        } catch (_) {
-          return false;
-        }
+      } catch (err) {
+        app = null; auth = null; db = null;
+        firebaseInitError = err?.message || "Lỗi khởi tạo Firebase";
+        setFirebaseStatusBanner("Firebase unavailable: " + firebaseInitError, true);
+        return false;
       }
     }
 
@@ -177,6 +186,50 @@
       toast.classList.remove("hidden");
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
+    };
+
+    const updateSyncBadge = () => {
+      const badge = document.getElementById("syncStatusBadge");
+      if (!badge) return;
+      if (!localMode && currentUser && db) {
+        badge.textContent = "Cloud Synced";
+        badge.className = "text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0";
+      } else {
+        badge.textContent = "Local Only";
+        badge.className = "text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 shrink-0";
+      }
+    };
+
+    window.forceCloudSyncNow = async () => {
+      if (localMode || !currentUser || !db) {
+        return showToast("Đăng nhập tài khoản Firebase để đồng bộ đa thiết bị.", true);
+      }
+      try {
+        const [pSnap, mSnap, tSnap, sSnap] = await Promise.all([
+          get(ref(db, "projects")),
+          get(ref(db, "milestones")),
+          get(ref(db, "tasks")),
+          get(ref(db, `users/${currentUser.uid}/uiSettings`))
+        ]);
+        projects = pSnap.val() || {};
+        milestones = mSnap.val() || {};
+        tasks = tSnap.val() || {};
+        const saved = sSnap.val();
+        if (saved && typeof saved === "object") {
+          if (saved.buttonColors) buttonColors = { ...DEFAULT_BTN_COLORS, ...saved.buttonColors };
+          if (saved.kanbanColors) kanbanColors = { ...DEFAULT_KANBAN_COLORS, ...saved.kanbanColors };
+          if (typeof saved.colorSetupDone === "boolean") colorSetupDone = saved.colorSetupDone;
+        }
+        applyButtonColors();
+        renderColorPickers();
+        renderProjects();
+        renderAll();
+        syncTasksToBackgroundWorker();
+        updateSyncBadge();
+        showToast("Đã đồng bộ dữ liệu mới nhất từ Firebase Cloud.");
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
     };
 
     const getPastelObj = (colorId) =>
@@ -295,21 +348,17 @@
     };
 
     function populateFirebaseConfigInputs() {
-      const apiEl = document.getElementById("cfgApiKey");
-      const dbEl = document.getElementById("cfgDatabaseUrl");
-      const projEl = document.getElementById("cfgProjectId");
-      const authDomEl = document.getElementById("cfgAuthDomain");
-      if (apiEl) apiEl.value = firebaseConfig.apiKey || "";
-      if (dbEl) dbEl.value = firebaseConfig.databaseURL || "";
-      if (projEl) projEl.value = firebaseConfig.projectId || "";
-      if (authDomEl) authDomEl.value = firebaseConfig.authDomain || "";
+      document.querySelectorAll(".cfg-api-key").forEach(el => { el.value = firebaseConfig.apiKey || ""; });
+      document.querySelectorAll(".cfg-db-url").forEach(el => { el.value = firebaseConfig.databaseURL || ""; });
+      document.querySelectorAll(".cfg-project-id").forEach(el => { el.value = firebaseConfig.projectId || ""; });
+      document.querySelectorAll(".cfg-auth-domain").forEach(el => { el.value = firebaseConfig.authDomain || ""; });
     }
 
     window.saveFirebaseConfig = (fromAuthScreen = false) => {
-      const apiKey = (document.getElementById("cfgApiKey")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.apiKey;
-      const databaseURL = (document.getElementById("cfgDatabaseUrl")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.databaseURL;
-      const projectId = (document.getElementById("cfgProjectId")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.projectId;
-      const authDomain = (document.getElementById("cfgAuthDomain")?.value || "").trim() || `${projectId}.firebaseapp.com`;
+      const apiKey = (document.querySelector(fromAuthScreen ? "#authScreen .cfg-api-key" : "#settingsModal .cfg-api-key")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.apiKey;
+      const databaseURL = (document.querySelector(fromAuthScreen ? "#authScreen .cfg-db-url" : "#settingsModal .cfg-db-url")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.databaseURL;
+      const projectId = (document.querySelector(fromAuthScreen ? "#authScreen .cfg-project-id" : "#settingsModal .cfg-project-id")?.value || "").trim() || DEFAULT_FIREBASE_CONFIG.projectId;
+      const authDomain = (document.querySelector(fromAuthScreen ? "#authScreen .cfg-auth-domain" : "#settingsModal .cfg-auth-domain")?.value || "").trim() || `${projectId}.firebaseapp.com`;
 
       firebaseConfig = {
         ...firebaseConfig,
@@ -322,24 +371,29 @@
         localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(firebaseConfig));
       } catch (_) {}
 
+      populateFirebaseConfigInputs();
       localMode = false;
+      dbListenersAttachedForUid = null;
       const ok = initFirebaseRuntime(firebaseConfig);
       if (!ok) {
-        enableLocalFallback("Switched to Local Storage mode.");
+        showToast("Cấu hình Firebase không hợp lệ.", true);
         return;
       }
       attachAuthListener();
+      updateSyncBadge();
       if (!fromAuthScreen) {
         document.getElementById("settingsModal").classList.add("hidden");
       }
-      showToast("Saved Firebase Web config.");
+      showToast("Đã lưu cấu hình Firebase Cloud.");
     };
 
     window.clearFirebaseConfig = () => {
       firebaseConfig = { ...DEFAULT_FIREBASE_CONFIG };
       try { localStorage.removeItem(CONFIG_STORAGE_KEY); } catch (_) {}
       populateFirebaseConfigInputs();
-      showToast("Reset Firebase config to default.");
+      initFirebaseRuntime(firebaseConfig);
+      updateSyncBadge();
+      showToast("Đã khôi phục cấu hình mặc định note-2be68.");
     };
 
     window.openSettingsModal = () => {
@@ -626,6 +680,7 @@
 
     const enableLocalFallback = (reasonMsg, customEmail = null) => {
       localMode = true;
+      dbListenersAttachedForUid = null;
       loadLocalStore();
       showInlineColorPickers = !colorSetupDone;
       const safeEmail = customEmail || currentUser?.email || "local@notepro.app";
@@ -636,9 +691,10 @@
       document.getElementById("authScreen").classList.add("hidden");
       document.getElementById("appScreen").classList.remove("hidden");
       document.getElementById("userEmailBadge").textContent = `${currentUser.email} · Local`;
+      updateSyncBadge();
       applyButtonColors();
       renderColorPickers();
-      initBackgroundNotifications(null);
+      initBackgroundNotifications();
       startReminderLoop();
       renderProjects();
       renderAll();
@@ -647,13 +703,13 @@
 
     window.useLocalNow = () => {
       const typedEmail = (document.getElementById("authEmail")?.value || "").trim();
-      enableLocalFallback("Using Local Storage mode (ready immediately).", typedEmail || "local@notepro.app");
+      enableLocalFallback("Đang dùng Local Storage (chỉ trên máy này).", typedEmail || "local@notepro.app");
     };
 
     const showDbPermissionHint = (err) => {
       const msg = String(err?.message || err || "");
       if (msg.toUpperCase().includes("PERMISSION_DENIED")) {
-        enableLocalFallback("Firebase permission_denied — switched automatically to Local Storage.");
+        showToast("Firebase permission_denied: kiểm tra Database Rules hoặc đăng nhập đúng tài khoản.", true);
       } else {
         showToast(msg || "An error occurred", true);
       }
@@ -751,7 +807,7 @@
     };
 
     async function dbSet(path, value) {
-      if (localMode) {
+      if (localMode || !db) {
         const parts = path.split("/");
         if (parts[0] === "projects" && parts[1]) projects[parts[1]] = value;
         else if (parts[0] === "milestones" && parts[1]) milestones[parts[1]] = value;
@@ -770,7 +826,7 @@
     }
 
     async function dbUpdate(path, value) {
-      if (localMode) {
+      if (localMode || !db) {
         const parts = path.split("/");
         if (parts[0] === "milestones" && parts[1] && milestones[parts[1]]) {
           milestones[parts[1]] = { ...milestones[parts[1]], ...value };
@@ -787,7 +843,7 @@
     }
 
     async function dbRemove(path) {
-      if (localMode) {
+      if (localMode || !db) {
         const parts = path.split("/");
         if (parts[0] === "projects" && parts[1]) delete projects[parts[1]];
         else if (parts[0] === "milestones" && parts[1]) delete milestones[parts[1]];
@@ -805,7 +861,7 @@
     }
 
     function createNewId(collectionName) {
-      if (localMode) {
+      if (localMode || !db) {
         return "loc_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
       }
       return push(ref(db, collectionName)).key;
@@ -841,27 +897,6 @@
           tx.objectStore("schedules").put({ key: "tasks_snapshot", tasks: serializedTasks, updatedAt: Date.now() });
         };
 
-        if (activeSwRegistration && "Notification" in window && Notification.permission === "granted" && "TimestampTrigger" in window) {
-          const now = Date.now();
-          serializedTasks.forEach(async (item) => {
-            if (item.progress === 100 || item.status === "Done" || !item.dueDate) return;
-            const dueMs = new Date(item.dueDate).getTime();
-            const triggerAt = dueMs - item.leadMinutes * 60 * 1000;
-            if (!Number.isNaN(triggerAt) && triggerAt > now) {
-              try {
-                await activeSwRegistration.showNotification("NotePro Reminder", {
-                  tag: `notepro_${item.id}`,
-                  body: `${item.title} (${item.repeatLabel})`,
-                  icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
-                  badge: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
-                  showTrigger: new window.TimestampTrigger(triggerAt),
-                  data: { url: location.href }
-                });
-              } catch (_) {}
-            }
-          });
-        }
-
         if (navigator.serviceWorker?.controller) {
           navigator.serviceWorker.controller.postMessage({
             type: "SYNC_TASKS",
@@ -881,10 +916,10 @@
       }
       const p = Notification.permission;
       if (p === "granted") {
-        badge.textContent = "Active (Home Screen & Background Ready)";
+        badge.textContent = "Active";
         badge.className = "text-[11px] font-semibold text-emerald-700";
       } else if (p === "denied") {
-        badge.textContent = "Blocked (Enable in Phone Settings)";
+        badge.textContent = "Blocked";
         badge.className = "text-[11px] font-semibold text-red-600";
       } else {
         badge.textContent = "Pending Permission";
@@ -894,23 +929,23 @@
 
     window.requestPhoneNotificationsNow = async () => {
       if (!("Notification" in window)) {
-        return showToast("Browser does not support notifications. On iOS, tap Share > Add to Home Screen first.", true);
+        return showToast("Browser does not support notifications.", true);
       }
       try {
         const perm = await Notification.requestPermission();
         updatePushStatusBadge();
         if (perm === "granted") {
-          await initBackgroundNotifications(currentUser?.uid || null);
+          await initBackgroundNotifications();
           syncTasksToBackgroundWorker();
           if (activeSwRegistration) {
             await activeSwRegistration.showNotification("NotePro", {
-              body: "Phone notifications enabled! Reminders will arrive even when the app is closed.",
+              body: "Notifications enabled!",
               icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png"
             });
           } else {
-            new Notification("NotePro", { body: "Phone notifications enabled!" });
+            new Notification("NotePro", { body: "Notifications enabled!" });
           }
-          showToast("Phone background notifications enabled!");
+          showToast("Notifications enabled!");
         } else {
           showToast("Notification permission was not granted.", true);
         }
@@ -919,105 +954,16 @@
       }
     };
 
-    async function initBackgroundNotifications(uid) {
+    async function initBackgroundNotifications() {
       if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
       if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
       try {
-        const perm = await Notification.requestPermission();
         updatePushStatusBadge();
-        if (perm !== "granted") return;
+        if (Notification.permission !== "granted") return;
 
-        const hasFirebaseCfg = Boolean(firebaseConfig?.apiKey && firebaseConfig?.projectId);
         const swCode = `
-          ${hasFirebaseCfg ? `
-            importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
-            importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
-            try {
-              firebase.initializeApp(${JSON.stringify(firebaseConfig)});
-              const m = firebase.messaging();
-              m.onBackgroundMessage((payload) => {
-                self.registration.showNotification(payload.notification?.title || "NotePro", {
-                  body: payload.notification?.body || "Upcoming task reminder.",
-                  icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
-                  badge: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
-                  vibrate: [200, 100, 200]
-                });
-              });
-            } catch (e) {}
-          ` : ""}
-
-          self.addEventListener("install", (event) => {
-            self.skipWaiting();
-          });
-
-          self.addEventListener("activate", (event) => {
-            event.waitUntil(self.clients.claim());
-          });
-
-          async function checkIndexedDbSchedules() {
-            return new Promise((resolve) => {
-              const req = indexedDB.open("NoteProBackgroundDB", 1);
-              req.onsuccess = (e) => {
-                const idb = e.target.result;
-                if (!idb.objectStoreNames.contains("schedules")) return resolve();
-                const tx = idb.transaction("schedules", "readwrite");
-                const store = tx.objectStore("schedules");
-                const getReq = store.get("tasks_snapshot");
-                getReq.onsuccess = async () => {
-                  const record = getReq.result;
-                  if (!record || !Array.isArray(record.tasks)) return resolve();
-                  const now = Date.now();
-                  let changed = false;
-                  for (const t of record.tasks) {
-                    if (t.progress === 100 || t.status === "Done" || !t.dueDate) continue;
-                    const dueMs = new Date(t.dueDate).getTime();
-                    const leadMs = (Number(t.leadMinutes) || 0) * 60 * 1000;
-                    if (!Number.isNaN(dueMs) && now >= dueMs - leadMs) {
-                      const last = Number(t.lastNotifiedAt) || 0;
-                      const shouldFire = (t.repeat === "none" && last === 0) ||
-                        (t.intervalMs && (last === 0 || now - last >= t.intervalMs));
-                      if (shouldFire) {
-                        t.lastNotifiedAt = now;
-                        changed = true;
-                        await self.registration.showNotification("NotePro", {
-                          tag: "notepro_" + t.id,
-                          body: t.title + " (" + (t.repeatLabel || "Reminder") + ")",
-                          icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
-                          badge: "https://cdn-icons-png.flaticon.com/512/906/906334.png",
-                          vibrate: [200, 100, 200]
-                        });
-                      }
-                    }
-                  }
-                  if (changed) {
-                    store.put({ key: "tasks_snapshot", tasks: record.tasks, updatedAt: now });
-                  }
-                  resolve();
-                };
-                getReq.onerror = () => resolve();
-              };
-              req.onerror = () => resolve();
-            });
-          }
-
-          self.addEventListener("periodicsync", (event) => {
-            if (event.tag === "notepro-reminder-sync") {
-              event.waitUntil(checkIndexedDbSchedules());
-            }
-          });
-
-          self.addEventListener("sync", (event) => {
-            if (event.tag === "notepro-reminder-sync") {
-              event.waitUntil(checkIndexedDbSchedules());
-            }
-          });
-
-          self.addEventListener("message", (event) => {
-            if (event.data && event.data.type === "SYNC_TASKS") {
-              checkIndexedDbSchedules();
-            }
-          });
-
+          self.addEventListener("install", () => self.skipWaiting());
+          self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
           self.addEventListener("notificationclick", (event) => {
             event.notification.close();
             event.waitUntil(
@@ -1031,27 +977,8 @@
 
         const blob = new Blob([swCode], { type: "application/javascript" });
         const swUrl = URL.createObjectURL(blob);
-        const swReg = await navigator.serviceWorker.register(swUrl);
-        activeSwRegistration = swReg;
-
-        if ("periodicSync" in swReg) {
-          try {
-            await swReg.periodicSync.register("notepro-reminder-sync", { minInterval: 15 * 60 * 1000 });
-          } catch (_) {}
-        }
-
+        activeSwRegistration = await navigator.serviceWorker.register(swUrl);
         syncTasksToBackgroundWorker();
-
-        if (uid && messaging && db) {
-          const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: swReg });
-          if (token) {
-            await set(ref(db, `users/${uid}/fcmTokens/${btoa(token).replace(/=/g, "")}`), {
-              token,
-              email: currentUser.email,
-              updatedAt: Date.now()
-            });
-          }
-        }
       } catch (_) {}
     }
 
@@ -1099,6 +1026,48 @@
       }, 30000);
     }
 
+    function attachRealtimeDbListeners(user) {
+      if (!db || !user || dbListenersAttachedForUid === user.uid) return;
+      dbListenersAttachedForUid = user.uid;
+
+      onValue(ref(db, `users/${user.uid}/uiSettings`), (snap) => {
+        if (localMode) return;
+        const saved = snap.val();
+        if (saved && typeof saved === "object") {
+          if (saved.buttonColors) buttonColors = { ...DEFAULT_BTN_COLORS, ...saved.buttonColors };
+          if (saved.kanbanColors) kanbanColors = { ...DEFAULT_KANBAN_COLORS, ...saved.kanbanColors };
+          if (typeof saved.colorSetupDone === "boolean") colorSetupDone = saved.colorSetupDone;
+          showInlineColorPickers = !colorSetupDone;
+          applyButtonColors();
+          renderColorPickers();
+          renderAll();
+        }
+      }, () => {});
+
+      onValue(ref(db, "projects"), (snap) => {
+        if (localMode) return;
+        projects = snap.val() || {};
+        if (activeProjectId !== "ALL" && !canAccessProject(activeProjectId)) {
+          activeProjectId = "ALL";
+        }
+        renderProjects();
+        renderAll();
+      }, (err) => showDbPermissionHint(err));
+
+      onValue(ref(db, "milestones"), (snap) => {
+        if (localMode) return;
+        milestones = snap.val() || {};
+        renderAll();
+      }, (err) => showDbPermissionHint(err));
+
+      onValue(ref(db, "tasks"), (snap) => {
+        if (localMode) return;
+        tasks = snap.val() || {};
+        syncTasksToBackgroundWorker();
+        renderAll();
+      }, (err) => showDbPermissionHint(err));
+    }
+
     let authUnsubscribe = null;
 
     function attachAuthListener() {
@@ -1108,68 +1077,28 @@
       }
       if (!auth || !db) return;
 
-      if (messaging) {
-        try {
-          onMessage(messaging, (payload) => {
-            showToast(`NotePro: ${payload.notification?.body || payload.notification?.title || ""}`);
-          });
-        } catch (_) {}
-      }
-
       authUnsubscribe = onAuthStateChanged(auth, async (user) => {
         if (localMode) return;
         currentUser = user;
         const authScreen = document.getElementById("authScreen");
         const appScreen = document.getElementById("appScreen");
         if (!user) {
+          dbListenersAttachedForUid = null;
           authScreen.classList.remove("hidden");
           appScreen.classList.add("hidden");
+          setFirebaseStatusBanner(`Firebase Ready (${firebaseConfig.projectId}) · Hãy đăng nhập hoặc đăng ký`, false);
           return;
         }
+        localMode = false;
         authScreen.classList.add("hidden");
         appScreen.classList.remove("hidden");
         document.getElementById("userEmailBadge").textContent = user.email;
+        updateSyncBadge();
         applyButtonColors();
         renderColorPickers();
         startReminderLoop();
-        await initBackgroundNotifications(user.uid);
-
-        onValue(ref(db, `users/${user.uid}/uiSettings`), (snap) => {
-          if (localMode) return;
-          const saved = snap.val();
-          if (saved && typeof saved === "object") {
-            if (saved.buttonColors) buttonColors = { ...DEFAULT_BTN_COLORS, ...saved.buttonColors };
-            if (saved.kanbanColors) kanbanColors = { ...DEFAULT_KANBAN_COLORS, ...saved.kanbanColors };
-            if (typeof saved.colorSetupDone === "boolean") colorSetupDone = saved.colorSetupDone;
-            showInlineColorPickers = !colorSetupDone;
-            applyButtonColors();
-            renderColorPickers();
-            renderAll();
-          }
-        }, () => {});
-
-        onValue(ref(db, "projects"), (snap) => {
-          if (localMode) return;
-          projects = snap.val() || {};
-          if (activeProjectId !== "ALL" && !canAccessProject(activeProjectId)) {
-            activeProjectId = "ALL";
-          }
-          renderProjects();
-          renderAll();
-        }, (err) => showDbPermissionHint(err));
-
-        onValue(ref(db, "milestones"), (snap) => {
-          if (localMode) return;
-          milestones = snap.val() || {};
-          renderAll();
-        }, (err) => showDbPermissionHint(err));
-
-        onValue(ref(db, "tasks"), (snap) => {
-          if (localMode) return;
-          tasks = snap.val() || {};
-          syncTasksToBackgroundWorker();
-          renderAll();
-        }, (err) => showDbPermissionHint(err));
+        attachRealtimeDbListeners(user);
+        await initBackgroundNotifications();
       });
     }
 
@@ -1180,31 +1109,31 @@
       errEl.textContent = "";
       errEl.className = "text-xs text-red-600";
 
-      const typedApiKey = (document.getElementById("cfgApiKey")?.value || "").trim();
-      if (typedApiKey) {
+      const typedApiKey = (document.querySelector("#authScreen .cfg-api-key")?.value || "").trim();
+      if (typedApiKey && typedApiKey.startsWith("AIza")) {
         firebaseConfig.apiKey = typedApiKey;
         try { localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(firebaseConfig)); } catch (_) {}
       }
 
-      if (!auth || !firebaseConfig.apiKey || firebaseConfig.apiKey === DEFAULT_FIREBASE_CONFIG.apiKey) {
+      if (!auth || !db) {
         initFirebaseRuntime(firebaseConfig);
+        attachAuthListener();
       }
 
+      if (!auth || !db) {
+        errEl.textContent = "Firebase unavailable: " + (firebaseInitError || "Kiểm tra lại cấu hình.");
+        return;
+      }
       if (!email || !pass) {
-        enableLocalFallback("Signed in to Local Storage workspace.", email || "local@notepro.app");
+        errEl.textContent = "Vui lòng nhập đầy đủ Email và Password (ít nhất 6 ký tự).";
         return;
       }
-
-      if (!auth) {
-        enableLocalFallback("Connected via Local Storage workspace.", email);
-        return;
-      }
-
       try {
+        localMode = false;
         if (mode === "login") await signInWithEmailAndPassword(auth, email, pass);
         else await createUserWithEmailAndPassword(auth, email, pass);
       } catch (e) {
-        enableLocalFallback("Firebase unavailable — signed in to Local Storage workspace.", email);
+        errEl.textContent = e?.message || "Đăng nhập/đăng ký thất bại.";
       }
     };
 
@@ -1212,19 +1141,23 @@
       const email = document.getElementById("authEmail").value.trim();
       const msgEl = document.getElementById("authMessage");
       if (!auth) {
-        msgEl.className = "text-xs text-amber-700";
-        msgEl.textContent = "Using Local Storage mode — no password needed or click Use Local Storage Immediately.";
+        initFirebaseRuntime(firebaseConfig);
+        attachAuthListener();
+      }
+      if (!auth) {
+        msgEl.className = "text-xs text-red-600";
+        msgEl.textContent = "Firebase unavailable.";
         return;
       }
       if (!email) {
         msgEl.className = "text-xs text-red-600";
-        msgEl.textContent = "Enter your email first, then click Forgot password.";
+        msgEl.textContent = "Nhập email trước rồi bấm quên mật khẩu.";
         return;
       }
       try {
         await sendPasswordResetEmail(auth, email);
         msgEl.className = "text-xs text-emerald-700";
-        msgEl.textContent = `Password reset email sent to ${email}.`;
+        msgEl.textContent = `Đã gửi email đặt lại mật khẩu tới ${email}.`;
       } catch (e) {
         msgEl.className = "text-xs text-red-600";
         msgEl.textContent = e.message;
@@ -1232,6 +1165,7 @@
     };
 
     window.handleLogout = () => {
+      dbListenersAttachedForUid = null;
       if (localMode) {
         localMode = false;
         currentUser = null;
@@ -2106,8 +2040,10 @@
       }
     }
 
-    initFirebaseRuntime(firebaseConfig);
-    attachAuthListener();
+    populateFirebaseConfigInputs();
+    if (initFirebaseRuntime(firebaseConfig)) {
+      attachAuthListener();
+    }
   </script>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen overflow-x-hidden">
@@ -2121,6 +2057,9 @@
         <h1 class="text-lg sm:text-xl font-bold text-slate-900">NotePro</h1>
         <p class="text-[11px] sm:text-xs text-slate-500">Project · Milestone · Task · Checklist</p>
       </div>
+      <div id="firebaseConnectionStatus" class="text-[11px] px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-center font-medium">
+        Initializing Firebase...
+      </div>
       <input id="authEmail" type="email" placeholder="Email address" class="w-full border rounded-lg px-3 py-2 text-xs sm:text-sm" />
       <input id="authPassword" type="password" placeholder="Password (min 6 characters)" class="w-full border rounded-lg px-3 py-2 text-xs sm:text-sm" />
       <p id="authMessage" class="text-xs text-red-600"></p>
@@ -2131,12 +2070,12 @@
       <button type="button" onclick="useLocalNow()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-xs font-medium">Use Local Storage Immediately</button>
 
       <details class="border-t pt-2.5 text-xs">
-        <summary class="cursor-pointer font-medium text-slate-600 hover:text-slate-900">Firebase Cloud Config (browser local only)</summary>
+        <summary class="cursor-pointer font-medium text-slate-600 hover:text-slate-900">Firebase Cloud Config (API Key đã gắn sẵn)</summary>
         <div class="mt-2 space-y-2 bg-slate-50 p-2.5 rounded-xl border">
-          <input id="cfgApiKey" type="password" placeholder="Firebase Web API Key" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-          <input id="cfgDatabaseUrl" type="text" value="https://note-2be68-default-rtdb.asia-southeast1.firebasedatabase.app" placeholder="Database URL" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-          <input id="cfgProjectId" type="text" value="note-2be68" placeholder="Project ID" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-          <input id="cfgAuthDomain" type="text" value="note-2be68.firebaseapp.com" placeholder="Auth Domain" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <input type="text" value="AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0" placeholder="Firebase Web API Key" class="cfg-api-key w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white font-mono" />
+          <input type="text" value="https://note-2be68-default-rtdb.asia-southeast1.firebasedatabase.app" placeholder="Database URL" class="cfg-db-url w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <input type="text" value="note-2be68" placeholder="Project ID" class="cfg-project-id w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <input type="text" value="note-2be68.firebaseapp.com" placeholder="Auth Domain" class="cfg-auth-domain w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
           <button type="button" onclick="saveFirebaseConfig(true)" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-1.5 rounded-lg text-xs font-medium">Save Firebase Config</button>
         </div>
       </details>
@@ -2152,7 +2091,9 @@
     <header class="bg-white border-b px-2.5 sm:px-4 py-2 sm:py-3 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 sticky top-0 z-20">
       <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
         <span class="font-bold text-blue-600 text-sm sm:text-base shrink-0">NotePro</span>
-        <span id="userEmailBadge" class="text-[11px] sm:text-xs bg-slate-100 text-slate-700 px-2 py-0.5 sm:py-1 rounded-full truncate max-w-[160px] sm:max-w-none"></span>
+        <span id="userEmailBadge" class="text-[11px] sm:text-xs bg-slate-100 text-slate-700 px-2 py-0.5 sm:py-1 rounded-full truncate max-w-[140px] sm:max-w-none"></span>
+        <span id="syncStatusBadge" class="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 shrink-0">Local Only</span>
+        <button onclick="forceCloudSyncNow()" title="Sync from Cloud now" class="px-2 py-0.5 sm:py-1 text-[10px] sm:text-xs rounded-lg border bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold shrink-0">Sync</button>
       </div>
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 w-full sm:w-auto justify-end">
         <button onclick="setViewMode('list')" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">List</button>
@@ -2213,7 +2154,7 @@
           <span id="pushPermissionStatus" class="text-[11px] font-semibold text-amber-700">Checking...</span>
         </div>
         <p class="text-[11px] text-slate-600">
-          Pin NotePro to your phone's Home Screen (<strong>Share → Add to Home Screen</strong> on iOS or <strong>Install App</strong> on Android), then tap below to receive reminders even when the app is closed.
+          Pin NotePro to your phone's Home Screen (<strong>Share → Add to Home Screen</strong> on iOS or <strong>Install App</strong> on Android), then tap below to receive reminders.
         </p>
         <button type="button" onclick="requestPhoneNotificationsNow()" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">
           Enable Phone Notifications
@@ -2221,17 +2162,17 @@
       </div>
 
       <div class="space-y-2 bg-slate-50 p-3 rounded-xl border">
-        <div class="text-xs font-bold text-slate-800">Firebase Cloud Config (Browser Local Only)</div>
-        <p class="text-[11px] text-slate-500">Saved only in your browser's localStorage so keys are not embedded in GitHub files.</p>
-        <input id="cfgApiKey" type="password" placeholder="Firebase Web API Key" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+        <div class="text-xs font-bold text-slate-800">Firebase Cloud Config</div>
+        <p class="text-[11px] text-slate-500">Built-in config for project <strong>note-2be68</strong> is active automatically.</p>
+        <input type="text" placeholder="Firebase Web API Key" class="cfg-api-key w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white font-mono" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input id="cfgDatabaseUrl" type="text" placeholder="Database URL" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-          <input id="cfgProjectId" type="text" placeholder="Project ID" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <input type="text" placeholder="Database URL" class="cfg-db-url border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <input type="text" placeholder="Project ID" class="cfg-project-id border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
         </div>
-        <input id="cfgAuthDomain" type="text" placeholder="Auth Domain" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+        <input type="text" placeholder="Auth Domain" class="cfg-auth-domain w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
         <div class="flex flex-wrap gap-2 pt-1">
           <button type="button" onclick="saveFirebaseConfig(false)" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-medium">Save Cloud Config</button>
-          <button type="button" onclick="clearFirebaseConfig()" class="px-3 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-700 font-medium">Clear Key</button>
+          <button type="button" onclick="clearFirebaseConfig()" class="px-3 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-700 font-medium">Reset Default</button>
         </div>
       </div>
 
