@@ -3,13 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TaskPro v9 — Project · Milestone · Task · Checklist</title>
+  <title>NotePro — Project · Milestone · Task · Checklist</title>
   <meta name="theme-color" content="#2563eb" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    /* Custom scrollbars and mobile-safe input sizing */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     ::-webkit-scrollbar-track { background: transparent; }
+
+    input[type="datetime-local"],
+    input[type="date"],
+    select,
+    input[type="number"],
+    input[type="text"],
+    input[type="email"],
+    input[type="url"] {
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    /* Compact date/time fields so mobile screens (360px-430px) never overflow */
+    input[type="datetime-local"],
+    input[type="date"] {
+      font-size: 12px;
+      line-height: 1.25rem;
+      padding: 0.35rem 0.45rem;
+      width: 100%;
+      box-sizing: border-box;
+    }
   </style>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -24,6 +46,7 @@
       getMessaging, getToken, onMessage
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
+    // Firebase Realtime Database + Auth + Cloud Messaging configuration
     const firebaseConfig = {
       apiKey: "AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0",
       authDomain: "note-2be68.firebaseapp.com",
@@ -42,7 +65,7 @@
     let messaging = null;
     try { messaging = getMessaging(app); } catch (_) {}
 
-    // 15 Pastel choices for button colors & Kanban column colors
+    // 15 pastel choices for action buttons and Kanban columns
     const PASTEL_PALETTE = [
       { id: "pastel_sky", label: "Pastel Sky", bg: "#dbeafe", hover: "#bfdbfe", border: "#93c5fd", text: "#1e3a8a" },
       { id: "pastel_lavender", label: "Pastel Lavender", bg: "#ede9fe", hover: "#ddd6fe", border: "#c4b5fd", text: "#4c1d95" },
@@ -73,6 +96,7 @@
       done: "pastel_mint"
     };
 
+    // Application state
     let currentUser = null;
     let projects = {};
     let milestones = {};
@@ -89,23 +113,28 @@
     let editingMilestoneId = null;
     let editingTaskId = null;
 
-    const LOCAL_KEY = "taskpro_v9_local_store_v1";
+    const LOCAL_KEY = "notepro_local_store_v1";
 
     const encodeKey = (email) =>
       (email || "").trim().toLowerCase().replace(/\./g, "_dot_").replace(/@/g, "_at_");
 
+    // Non-blocking toast notification helper
     const showToast = (msg, isError = false) => {
-      const toast = document.getElementById("toast");
-      toast.textContent = msg;
-      toast.className = `fixed bottom-4 right-4 z-50 text-white text-sm px-4 py-3 rounded-lg shadow-lg max-w-sm ${isError ? "bg-red-700" : "bg-slate-900"}`;
-      toast.classList.remove("hidden");
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
+      try {
+        const toast = document.getElementById("toast");
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.className = `fixed bottom-3 right-3 z-50 text-white text-xs sm:text-sm px-3.5 py-2.5 rounded-lg shadow-lg max-w-[calc(100vw-24px)] sm:max-w-sm ${isError ? "bg-red-700" : "bg-slate-900"}`;
+        toast.classList.remove("hidden");
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
+      } catch (_) {}
     };
 
     const getPastelObj = (colorId) =>
       PASTEL_PALETTE.find(c => c.id === colorId) || PASTEL_PALETTE[0];
 
+    // Apply pastel colors to top action buttons
     const applyButtonColors = () => {
       const mapping = [
         { btnId: "topBtnAddProject", key: "addProject" },
@@ -137,6 +166,7 @@
       document.querySelectorAll(".color-dropdown-menu").forEach(m => m.classList.add("hidden"));
     });
 
+    // Local Storage helpers for fallback or immediate offline mode
     const loadLocalStore = () => {
       try {
         const raw = localStorage.getItem(LOCAL_KEY);
@@ -210,6 +240,7 @@
       `;
     };
 
+    // Settings modal: pastel palette customization + Excel/JSON backup & restore
     window.openSettingsModal = () => {
       const btnWrap = document.getElementById("settingsBtnColorRows");
       const btnItems = [
@@ -221,9 +252,9 @@
         const cur = getPastelObj(buttonColors[key]);
         return `
           <div class="bg-slate-50 border rounded-xl p-2.5 space-y-1.5">
-            <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center justify-between text-xs gap-2">
               <span class="font-semibold text-slate-800">${label}</span>
-              <span class="px-2 py-0.5 rounded font-medium border" style="background-color:${cur.bg};color:${cur.text};border-color:${cur.border}">${cur.label}</span>
+              <span class="px-2 py-0.5 rounded font-medium border shrink-0" style="background-color:${cur.bg};color:${cur.text};border-color:${cur.border}">${cur.label}</span>
             </div>
             ${renderPastelSwatchesHtml("btn", key, cur.id)}
           </div>
@@ -240,9 +271,9 @@
         const cur = getPastelObj(kanbanColors[key]);
         return `
           <div class="bg-slate-50 border rounded-xl p-2.5 space-y-1.5">
-            <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center justify-between text-xs gap-2">
               <span class="font-semibold text-slate-800">${label}</span>
-              <span class="px-2 py-0.5 rounded font-medium border" style="background-color:${cur.bg};color:${cur.text};border-color:${cur.border}">${cur.label}</span>
+              <span class="px-2 py-0.5 rounded font-medium border shrink-0" style="background-color:${cur.bg};color:${cur.text};border-color:${cur.border}">${cur.label}</span>
             </div>
             ${renderPastelSwatchesHtml("kanban", key, cur.id)}
           </div>
@@ -290,7 +321,6 @@
       document.getElementById("settingsModal").classList.add("hidden");
     };
 
-    // --- EXCEL EXPORT (.xls) & JSON BACKUP / RESTORE INSIDE SETTINGS ---
     const escapeHtmlCell = (val) =>
       String(val ?? "")
         .replace(/&/g, "&amp;")
@@ -348,7 +378,7 @@
         <head>
           <meta charset="UTF-8" />
           <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
-            <x:Name>TaskPro Backup</x:Name>
+            <x:Name>NotePro Backup</x:Name>
             <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
           </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
         </head>
@@ -377,14 +407,14 @@
         </html>
       `;
 
-      downloadBlob(excelHtml, "application/vnd.ms-excel;charset=utf-8;", `TaskPro_Backup_${dateStr}.xls`);
-      showToast(`Exported TaskPro_Backup_${dateStr}.xls`);
+      downloadBlob(excelHtml, "application/vnd.ms-excel;charset=utf-8;", `NotePro_Backup_${dateStr}.xls`);
+      showToast(`Exported NotePro_Backup_${dateStr}.xls`);
     };
 
     window.exportJsonBackup = () => {
       const dateStr = new Date().toISOString().slice(0, 10);
       const payload = {
-        version: "taskpro-v9",
+        version: "notepro",
         exportedAt: new Date().toISOString(),
         buttonColors,
         kanbanColors,
@@ -393,8 +423,8 @@
         milestones,
         tasks
       };
-      downloadBlob(JSON.stringify(payload, null, 2), "application/json;charset=utf-8;", `TaskPro_Snapshot_${dateStr}.json`);
-      showToast(`Saved TaskPro_Snapshot_${dateStr}.json`);
+      downloadBlob(JSON.stringify(payload, null, 2), "application/json;charset=utf-8;", `NotePro_Snapshot_${dateStr}.json`);
+      showToast(`Saved NotePro_Snapshot_${dateStr}.json`);
     };
 
     window.triggerJsonRestore = () => {
@@ -464,11 +494,11 @@
         wrap.innerHTML = `
           <div class="relative inline-block text-left">
             <button type="button" onclick="toggleColorDropdownMenu('${menuId}', event)"
-              class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 shadow-2xs"
+              class="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg border bg-white hover:bg-slate-50 text-[10px] font-medium text-slate-700 shadow-2xs"
               title="Pick pastel color for ${label}">
-              <span class="w-3.5 h-3.5 rounded-full border shrink-0" style="background-color:${current.bg};border-color:${current.border}"></span>
-              <span>${current.label}</span>
-              <span class="text-[10px] text-slate-400">▾</span>
+              <span class="w-3 h-3 rounded-full border shrink-0" style="background-color:${current.bg};border-color:${current.border}"></span>
+              <span class="hidden sm:inline">${current.label}</span>
+              <span class="text-[9px] text-slate-400">▾</span>
             </button>
             <div id="${menuId}" class="color-dropdown-menu hidden absolute right-0 mt-1 w-44 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-50" onclick="event.stopPropagation()">
               ${PASTEL_PALETTE.map(c => `
@@ -488,16 +518,17 @@
       syncColorPickerVisibility();
     }
 
+    // Clean fallback to Local Storage when permission_denied or offline
     const enableLocalFallback = (reasonMsg) => {
       localMode = true;
       loadLocalStore();
       showInlineColorPickers = !colorSetupDone;
       if (!currentUser) {
-        currentUser = { uid: "local_user", email: "local@taskpro.app" };
+        currentUser = { uid: "local_user", email: "local@notepro.app" };
       }
       document.getElementById("authScreen").classList.add("hidden");
       document.getElementById("appScreen").classList.remove("hidden");
-      document.getElementById("userEmailBadge").textContent = `${currentUser.email} · Local Storage (v9)`;
+      document.getElementById("userEmailBadge").textContent = `${currentUser.email} · Local`;
       applyButtonColors();
       renderColorPickers();
       startReminderLoop();
@@ -512,14 +543,14 @@
 
     const showDbPermissionHint = (err) => {
       const msg = String(err?.message || err || "");
-      if (msg.toUpperCase().includes("PERMISSION_DENIED")) {
-        enableLocalFallback("Firebase permission_denied — switched automatically to Local Storage.");
+      if (msg.toUpperCase().includes("PERMISSION_DENIED") || !navigator.onLine) {
+        enableLocalFallback("Switched automatically to Local Storage.");
       } else {
         showToast(msg || "An error occurred", true);
       }
     };
 
-    // --- PROGRESS ROLLUP: Checklist item -> Task -> Milestone -> Project ---
+    // Progress rollup: Checklist -> Task -> Milestone -> Project
     const calcTaskProgress = (task) => {
       const items = Array.isArray(task?.checklist) ? task.checklist : [];
       if (items.length > 0) {
@@ -562,6 +593,12 @@
       if (p.ownerUid === currentUser.uid) return true;
       const m = p.members?.[encodeKey(currentUser.email)];
       return m?.role === "edit";
+    };
+
+    const canDeleteProject = (projId) => {
+      if (!projId || !currentUser) return false;
+      if (localMode) return Boolean(projects[projId]);
+      return projects[projId]?.ownerUid === currentUser.uid;
     };
 
     const normalizeRepeatDays = (item) => {
@@ -632,7 +669,8 @@
     async function dbRemove(path) {
       if (localMode) {
         const parts = path.split("/");
-        if (parts[0] === "milestones" && parts[1]) delete milestones[parts[1]];
+        if (parts[0] === "projects" && parts[1]) delete projects[parts[1]];
+        else if (parts[0] === "milestones" && parts[1]) delete milestones[parts[1]];
         else if (parts[0] === "tasks" && parts[1]) delete tasks[parts[1]];
         else if (parts[0] === "projects" && parts[1] && parts[2] === "members" && parts[3] && projects[parts[1]]?.members) {
           delete projects[parts[1]].members[parts[3]];
@@ -652,6 +690,7 @@
       return push(ref(db, collectionName)).key;
     }
 
+    // Cloud Messaging push registration using "NotePro" title
     async function registerPushToken(uid) {
       if (!messaging || !("Notification" in window) || !("serviceWorker" in navigator)) return;
       if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
@@ -664,8 +703,8 @@
           firebase.initializeApp(${JSON.stringify(firebaseConfig)});
           const m = firebase.messaging();
           m.onBackgroundMessage((payload) => {
-            self.registration.showNotification(payload.notification?.title || "Task Reminder", {
-              body: payload.notification?.body || "You have an upcoming task.",
+            self.registration.showNotification("NotePro", {
+              body: payload.notification?.body || payload.notification?.title || "Upcoming task.",
               icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png"
             });
           });
@@ -686,10 +725,11 @@
 
     if (messaging) {
       onMessage(messaging, (payload) => {
-        showToast(`${payload.notification?.title || "Reminder"}: ${payload.notification?.body || ""}`);
+        showToast(`NotePro: ${payload.notification?.body || payload.notification?.title || ""}`);
       });
     }
 
+    // Reminder loop using strictly "NotePro"
     function startReminderLoop() {
       if (reminderTimer) clearInterval(reminderTimer);
       reminderTimer = setInterval(async () => {
@@ -713,9 +753,9 @@
           }
 
           if (shouldNotify) {
-            showToast(`Reminder: "${t.title}" (${repeatLabel(t)})`);
+            showToast(`NotePro: "${t.title}" (${repeatLabel(t)})`);
             if ("Notification" in window && Notification.permission === "granted") {
-              try { new Notification("TaskPro v9 — Reminder", { body: `${t.title} (${repeatLabel(t)})` }); } catch (_) {}
+              try { new Notification("NotePro", { body: `${t.title} (${repeatLabel(t)})` }); } catch (_) {}
             }
             try {
               await dbUpdate(`tasks/${taskId}`, { lastNotifiedAt: now });
@@ -760,6 +800,9 @@
       onValue(ref(db, "projects"), (snap) => {
         if (localMode) return;
         projects = snap.val() || {};
+        if (activeProjectId !== "ALL" && !canAccessProject(activeProjectId)) {
+          activeProjectId = "ALL";
+        }
         renderProjects();
         renderAll();
       }, (err) => showDbPermissionHint(err));
@@ -791,7 +834,11 @@
         if (mode === "login") await signInWithEmailAndPassword(auth, email, pass);
         else await createUserWithEmailAndPassword(auth, email, pass);
       } catch (e) {
-        errEl.textContent = e.message;
+        if (String(e?.message || "").toUpperCase().includes("PERMISSION_DENIED") || !navigator.onLine) {
+          enableLocalFallback("Switched automatically to Local Storage.");
+        } else {
+          errEl.textContent = e.message;
+        }
       }
     };
 
@@ -824,15 +871,14 @@
       signOut(auth);
     };
 
-    // --- HELPER FOR INLINE CHECKLIST ROWS IN MODALS ---
     window.addInlineChecklistRow = (containerId, text = "", done = false) => {
       const wrap = document.getElementById(containerId);
       const row = document.createElement("div");
-      row.className = "flex items-center gap-2 inline-chk-row";
+      row.className = "flex items-center gap-1.5 min-w-0 inline-chk-row";
       row.innerHTML = `
-        <input type="checkbox" ${done ? "checked" : ""} class="chk-done h-4 w-4 accent-blue-600" />
-        <input type="text" value="${String(text).replace(/"/g, "&quot;")}" placeholder="Checklist item (optional)..." class="chk-text flex-1 border rounded px-2 py-1 text-xs bg-white" />
-        <button type="button" onclick="this.parentElement.remove()" class="text-red-500 text-xs px-1.5">Remove</button>
+        <input type="checkbox" ${done ? "checked" : ""} class="chk-done h-4 w-4 accent-blue-600 shrink-0" />
+        <input type="text" value="${String(text).replace(/"/g, "&quot;")}" placeholder="Checklist item..." class="chk-text flex-1 min-w-0 border rounded px-2 py-1 text-xs bg-white" />
+        <button type="button" onclick="this.parentElement.remove()" class="text-red-500 text-xs px-1.5 shrink-0">✕</button>
       `;
       wrap.appendChild(row);
     };
@@ -969,6 +1015,44 @@
       }
     };
 
+    // Delete project along with all nested milestones and tasks
+    window.deleteProject = async (projId) => {
+      const p = projects[projId];
+      if (!p) return;
+      if (!canDeleteProject(projId)) {
+        return showToast("Only the Project owner can delete this Project.", true);
+      }
+      const msIds = Object.keys(milestones).filter(mid => milestones[mid].projectId === projId);
+      const taskIds = Object.keys(tasks).filter(tid => tasks[tid].projectId === projId || msIds.includes(tasks[tid].milestoneId));
+      const msg = msIds.length || taskIds.length
+        ? `Delete Project "${p.name}" and its ${msIds.length} Milestone(s) & ${taskIds.length} Task(s)?`
+        : `Delete Project "${p.name}"?`;
+      if (!confirm(msg)) return;
+
+      try {
+        for (const tid of taskIds) {
+          if (localMode) delete tasks[tid];
+          else await remove(ref(db, `tasks/${tid}`));
+        }
+        for (const mid of msIds) {
+          if (localMode) delete milestones[mid];
+          else await remove(ref(db, `milestones/${mid}`));
+        }
+        if (localMode) {
+          delete projects[projId];
+          saveLocalStore();
+        } else {
+          await remove(ref(db, `projects/${projId}`));
+        }
+        if (activeProjectId === projId) activeProjectId = "ALL";
+        renderProjects();
+        renderAll();
+        showToast(`Deleted Project "${p.name}".`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
     window.openShareModal = (projId) => {
       const p = projects[projId];
       if (!p || p.ownerUid !== currentUser.uid) {
@@ -992,9 +1076,9 @@
       if (!p) return;
       const members = Object.entries(p.members || {});
       list.innerHTML = members.map(([key, m]) => `
-        <div class="flex items-center justify-between text-xs bg-slate-50 border rounded px-2.5 py-1.5">
-          <span>${m.email} <strong class="ml-1 uppercase text-blue-600">[${m.role}]</strong></span>
-          ${m.email !== p.ownerEmail ? `<button onclick="removeMember('${projId}', '${key}')" class="text-red-600 hover:underline">Remove</button>` : `<span class="text-slate-400">Owner</span>`}
+        <div class="flex items-center justify-between text-xs bg-slate-50 border rounded px-2.5 py-1.5 gap-2">
+          <span class="truncate">${m.email} <strong class="ml-1 uppercase text-blue-600">[${m.role}]</strong></span>
+          ${m.email !== p.ownerEmail ? `<button onclick="removeMember('${projId}', '${key}')" class="text-red-600 hover:underline shrink-0">Remove</button>` : `<span class="text-slate-400 shrink-0">Owner</span>`}
         </div>
       `).join("");
     }
@@ -1344,24 +1428,25 @@
       const list = document.getElementById("projectList");
       const accessibleIds = Object.keys(projects).filter(canAccessProject);
       list.innerHTML = `
-        <button onclick="selectProject('ALL')" class="w-full text-left px-3 py-2 rounded-lg text-sm font-medium ${activeProjectId === 'ALL' ? 'bg-blue-600 text-white' : 'hover:bg-slate-200 text-slate-700'}">
+        <button onclick="selectProject('ALL')" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium ${activeProjectId === 'ALL' ? 'bg-blue-600 text-white' : 'hover:bg-slate-200 text-slate-700'}">
           All Projects
         </button>
       `;
       accessibleIds.forEach(id => {
         const p = projects[id];
-        const isOwner = p.ownerUid === currentUser.uid;
-        const role = isOwner ? "Owner" : (p.members?.[encodeKey(currentUser.email)]?.role || "view");
+        const isOwner = localMode || p.ownerUid === currentUser.uid;
+        const role = localMode ? "Owner" : (p.ownerUid === currentUser.uid ? "Owner" : (p.members?.[encodeKey(currentUser.email)]?.role || "view"));
         const pct = calcProjectProgress(id);
         const row = document.createElement("div");
-        row.className = `px-3 py-2 rounded-lg text-sm ${activeProjectId === id ? 'bg-blue-600 text-white' : 'hover:bg-slate-200 text-slate-800'}`;
+        row.className = `px-2.5 py-1.5 rounded-lg text-xs sm:text-sm ${activeProjectId === id ? 'bg-blue-600 text-white' : 'hover:bg-slate-200 text-slate-800'}`;
         row.innerHTML = `
-          <div class="flex items-center justify-between gap-1">
-            <button onclick="selectProject('${id}')" class="truncate text-left flex-1 font-medium">
-              ${p.name} <span class="text-xs opacity-75">(${role})</span>
+          <div class="flex items-center justify-between gap-1 min-w-0">
+            <button onclick="selectProject('${id}')" class="truncate text-left flex-1 min-w-0 font-medium">
+              ${p.name} <span class="text-[11px] opacity-75">(${role})</span>
             </button>
-            <span class="text-xs font-bold shrink-0">${pct}%</span>
-            ${(isOwner && !localMode) ? `<button onclick="openShareModal('${id}')" class="ml-1.5 text-xs underline opacity-90 shrink-0">Share</button>` : ""}
+            <span class="text-[11px] font-bold shrink-0">${pct}%</span>
+            ${(isOwner && !localMode) ? `<button onclick="openShareModal('${id}')" class="text-[11px] underline opacity-90 shrink-0">Share</button>` : ""}
+            ${isOwner ? `<button onclick="deleteProject('${id}')" title="Delete Project" class="text-[11px] px-1.5 py-0.5 rounded shrink-0 font-medium ${activeProjectId === id ? 'bg-red-500/30 hover:bg-red-500/50 text-white' : 'text-red-600 hover:bg-red-100'}">Del</button>` : ""}
           </div>
         `;
         list.appendChild(row);
@@ -1387,18 +1472,18 @@
         : (t.priority === "Low" ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-700");
 
       return `
-        <div class="bg-white/90 border rounded-lg p-3 space-y-2 shadow-2xs" draggable="${editable}" ondragstart="event.dataTransfer.setData('text/plain', '${t.id}')">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <div class="bg-white/95 border rounded-lg p-2.5 sm:p-3 space-y-2 shadow-2xs min-w-0 overflow-hidden" draggable="${editable}" ondragstart="event.dataTransfer.setData('text/plain', '${t.id}')">
+          <div class="flex items-start justify-between gap-2 min-w-0">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1 text-[10px] sm:text-[11px]">
                 <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">Task</span>
                 <span class="px-1.5 py-0.5 rounded font-medium ${badgeColor}">${t.priority || "Medium"}</span>
                 <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-medium">${t.status || "To Do"}</span>
                 <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-medium">${repeatLabel(t)}</span>
-                ${p ? `<span class="text-slate-500">${p.name}</span>` : ""}
-                ${m ? `<span class="text-slate-400">› ${m.title}</span>` : ""}
+                ${p ? `<span class="text-slate-500 truncate max-w-[110px]">${p.name}</span>` : ""}
+                ${m ? `<span class="text-slate-400 truncate max-w-[110px]">› ${m.title}</span>` : ""}
               </div>
-              <h5 class="font-semibold text-sm text-slate-800 mt-1">${t.title}</h5>
+              <h5 class="font-semibold text-xs sm:text-sm text-slate-800 mt-1 break-words">${t.title}</h5>
             </div>
             <span class="text-xs font-bold text-blue-600 shrink-0">${t.progress}%</span>
           </div>
@@ -1407,30 +1492,30 @@
             <div class="bg-blue-600 h-full transition-all" style="width:${t.progress}%"></div>
           </div>
 
-          ${t.description ? `<p class="text-xs text-slate-600">${t.description}</p>` : ""}
+          ${t.description ? `<p class="text-[11px] sm:text-xs text-slate-600 break-words">${t.description}</p>` : ""}
 
           <div class="space-y-1 pt-1.5 border-t border-slate-200">
-            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+            <div class="flex items-center justify-between text-[10px] sm:text-[11px] font-semibold text-slate-600">
               <span>Checklist (${(t.checklist || []).filter(i => i.done).length}/${(t.checklist || []).length})</span>
               ${editable ? `<button onclick="openTaskModal('${t.id}')" class="text-blue-600 hover:underline">Edit Checklist</button>` : ""}
             </div>
             ${(t.checklist || []).length > 0 ? t.checklist.map((item, idx) => `
-              <label class="flex items-center gap-2 text-xs cursor-pointer bg-slate-50 px-2 py-1 rounded border border-slate-200/70">
-                <input type="checkbox" ${item.done ? "checked" : ""} ${editable ? `onchange="toggleChecklistItem('${t.id}', ${idx})"` : "disabled"} class="accent-blue-600" />
-                <span class="${item.done ? "line-through text-slate-400" : "text-slate-700"}">${item.text}</span>
+              <label class="flex items-center gap-2 text-xs cursor-pointer bg-slate-50 px-2 py-1 rounded border border-slate-200/70 min-w-0">
+                <input type="checkbox" ${item.done ? "checked" : ""} ${editable ? `onchange="toggleChecklistItem('${t.id}', ${idx})"` : "disabled"} class="accent-blue-600 shrink-0" />
+                <span class="break-words min-w-0 ${item.done ? "line-through text-slate-400" : "text-slate-700"}">${item.text}</span>
               </label>
             `).join("") : `<div class="text-[11px] text-slate-400">No checklist items.</div>`}
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1.5 border-t border-slate-200">
-            <span>Due: <strong>${t.dueDate ? t.dueDate.replace("T", " ") : "None"}</strong> | Repeat: <strong>${repeatLabel(t)}</strong> | Lead: ${t.leadMinutes ?? 0}m</span>
-            <span>Assignee: <strong>${t.assigneeEmail || ""}</strong></span>
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[10px] sm:text-[11px] text-slate-500 pt-1.5 border-t border-slate-200">
+            <span class="break-words">Due: <strong>${t.dueDate ? t.dueDate.replace("T", " ") : "None"}</strong> · <strong>${repeatLabel(t)}</strong> · Rem: ${t.leadMinutes ?? 0}m</span>
+            <span class="truncate">Assignee: <strong>${t.assigneeEmail || ""}</strong></span>
           </div>
 
-          <div class="flex items-center justify-between pt-1">
-            ${t.url ? `<a href="${t.url}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 underline font-medium">Open link</a>` : "<span></span>"}
+          <div class="flex items-center justify-between pt-0.5">
+            ${t.url ? `<a href="${t.url}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 underline font-medium truncate">Open link</a>` : "<span></span>"}
             ${editable ? `
-              <div class="flex gap-3">
+              <div class="flex gap-3 shrink-0">
                 <button onclick="openTaskModal('${t.id}')" class="text-xs text-slate-700 hover:underline">Edit</button>
                 <button onclick="deleteTask('${t.id}')" class="text-xs text-red-600 hover:underline">Delete</button>
               </div>
@@ -1452,12 +1537,12 @@
       const visibleTasks = getVisibleTasks();
 
       if (viewMode === "list") {
-        container.className = "space-y-5";
+        container.className = "space-y-4";
         if (visibleMilestones.length === 0) {
           container.innerHTML = `
-            <div class="bg-white border rounded-xl p-6 text-center space-y-2">
-              <p class="text-sm text-slate-600">No <strong>Milestones</strong> yet. Hierarchy: <em>Project › Milestone › Task › Checklist</em>.</p>
-              <button onclick="openMilestoneModal()" class="px-4 py-2 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Milestone</button>
+            <div class="bg-white border rounded-xl p-5 sm:p-6 text-center space-y-2">
+              <p class="text-xs sm:text-sm text-slate-600">No <strong>Milestones</strong> yet. Hierarchy: <em>Project › Milestone › Task › Checklist</em>.</p>
+              <button onclick="openMilestoneModal()" class="px-4 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">+ Milestone</button>
             </div>
           `;
           return;
@@ -1469,42 +1554,44 @@
           const mTasks = visibleTasks.filter(t => t.milestoneId === m.id);
 
           return `
-            <div class="bg-white border rounded-xl p-4 shadow-sm space-y-4">
-              <div class="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
-                <div class="space-y-1">
-                  <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">Project: ${pName}</span>
+            <div class="bg-white border rounded-xl p-3 sm:p-4 shadow-sm space-y-3 min-w-0">
+              <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 border-b pb-2.5">
+                <div class="space-y-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-1 text-[11px]">
+                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold truncate max-w-[150px]">${pName}</span>
                     <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-semibold">Milestone</span>
                     ${m.dueDate ? `<span class="text-slate-500">Target: <strong>${m.dueDate.replace("T", " ")}</strong></span>` : ""}
                   </div>
-                  <h3 class="text-base font-bold text-slate-900">${m.title}</h3>
-                  ${m.description ? `<p class="text-xs text-slate-500">${m.description}</p>` : ""}
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900 break-words">${m.title}</h3>
+                  ${m.description ? `<p class="text-xs text-slate-500 break-words">${m.description}</p>` : ""}
                 </div>
-                <div class="flex items-center gap-3">
-                  <div class="text-right">
+                <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                  <div class="text-left sm:text-right">
                     <div class="text-xs font-bold text-purple-700">${m.progress}%</div>
-                    <div class="text-[11px] text-slate-400">${mTasks.length} Tasks</div>
+                    <div class="text-[10px] sm:text-[11px] text-slate-400">${mTasks.length} Tasks</div>
                   </div>
                   ${editable ? `
-                    <button onclick="openTaskModal(null, '${m.id}')" class="px-2.5 py-1.5 text-xs rounded-lg bg-blue-50 text-blue-700 font-medium hover:bg-blue-100">Add Task</button>
-                    <button onclick="openMilestoneModal('${m.id}')" class="text-xs text-slate-600 hover:underline">Edit</button>
-                    <button onclick="deleteMilestone('${m.id}')" class="text-xs text-red-600 hover:underline">Delete</button>
+                    <div class="flex items-center gap-2">
+                      <button onclick="openTaskModal(null, '${m.id}')" class="px-2 py-1 text-[11px] sm:text-xs rounded-lg bg-blue-50 text-blue-700 font-medium hover:bg-blue-100">+ Task</button>
+                      <button onclick="openMilestoneModal('${m.id}')" class="text-[11px] sm:text-xs text-slate-600 hover:underline">Edit</button>
+                      <button onclick="deleteMilestone('${m.id}')" class="text-[11px] sm:text-xs text-red-600 hover:underline">Del</button>
+                    </div>
                   ` : ""}
                 </div>
               </div>
 
-              <div class="w-full bg-slate-200 h-2 rounded overflow-hidden">
+              <div class="w-full bg-slate-200 h-1.5 sm:h-2 rounded overflow-hidden">
                 <div class="bg-purple-600 h-full transition-all" style="width:${m.progress}%"></div>
               </div>
 
-              <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-3 min-w-0">
                 ${mTasks.length ? mTasks.map(renderTaskCard).join("") : `<p class="text-xs text-slate-400 col-span-2">No Tasks under this Milestone yet.</p>`}
               </div>
             </div>
           `;
         }).join("");
       } else if (viewMode === "kanban") {
-        container.className = "grid grid-cols-1 md:grid-cols-3 gap-4";
+        container.className = "grid grid-cols-1 md:grid-cols-3 gap-3.5";
         const cols = [
           { status: "To Do", label: "1. To Do", colorKey: "todo" },
           { status: "In Progress", label: "2. In Progress", colorKey: "inProgress" },
@@ -1514,20 +1601,21 @@
           const items = visibleTasks.filter(t => (t.status || "To Do") === col.status);
           const c = getPastelObj(kanbanColors[col.colorKey]);
           return `
-            <div class="border rounded-xl p-3 space-y-3 min-h-[340px] transition-colors"
+            <div class="border rounded-xl p-2.5 sm:p-3 space-y-2.5 min-h-[240px] md:min-h-[340px] min-w-0 transition-colors"
                  style="background-color:${c.bg};border-color:${c.border};color:${c.text}"
                  ondragover="event.preventDefault()"
                  ondrop="moveTaskStatus(event.dataTransfer.getData('text/plain'), '${col.status}')">
-              <div class="font-bold text-sm flex items-center justify-between px-1">
+              <div class="font-bold text-xs sm:text-sm flex items-center justify-between px-1">
                 <span>${col.label}</span>
-                <span class="bg-white/85 border px-2 py-0.5 rounded-full text-xs font-semibold" style="color:${c.text};border-color:${c.border}">${items.length}</span>
+                <span class="bg-white/85 border px-2 py-0.5 rounded-full text-[11px] font-semibold" style="color:${c.text};border-color:${c.border}">${items.length}</span>
               </div>
               <div class="space-y-2.5">${items.map(renderTaskCard).join("")}</div>
             </div>
           `;
         }).join("");
       } else {
-        container.className = "space-y-4";
+        // Compact Calendar / Agenda layout so mobile screens stay clean and compact
+        container.className = "space-y-2";
         const grouped = {};
         visibleTasks.forEach(t => {
           const day = t.dueDate ? t.dueDate.slice(0, 10) : "No due date";
@@ -1536,24 +1624,48 @@
         });
         const days = Object.keys(grouped).sort();
         container.innerHTML = days.length ? days.map(day => `
-          <div class="bg-white border rounded-xl p-4 space-y-2.5">
-            <h4 class="font-bold text-sm text-blue-700">${day}</h4>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${grouped[day].map(renderTaskCard).join("")}</div>
+          <div class="bg-white border rounded-xl p-2.5 space-y-1.5 min-w-0">
+            <div class="flex items-center justify-between border-b pb-1">
+              <span class="font-bold text-xs text-blue-700">${day}</span>
+              <span class="text-[10px] text-slate-400 font-medium">${grouped[day].length}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 min-w-0">${grouped[day].map(t => {
+              const p = projects[t.projectId];
+              const editable = canEditProject(t.projectId);
+              const timeStr = (t.dueDate && t.dueDate.includes("T")) ? t.dueDate.split("T")[1].slice(0, 5) : "";
+              return `
+                <div class="border rounded-lg px-2 py-1.5 bg-slate-50/80 flex items-center justify-between gap-2 text-xs min-w-0">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1 text-[10px] text-slate-500 leading-tight">
+                      ${timeStr ? `<span class="font-semibold text-blue-700">${timeStr}</span>` : ""}
+                      <span class="text-indigo-700 font-medium">${repeatLabel(t)}</span>
+                      <span class="text-slate-400">·</span>
+                      <span class="truncate">${p?.name || ""}</span>
+                    </div>
+                    <div class="font-semibold text-xs text-slate-800 truncate leading-snug">${t.title}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="text-[10px] font-bold text-blue-600">${t.progress}%</span>
+                    ${editable ? `<button onclick="openTaskModal('${t.id}')" class="text-[10px] text-slate-600 underline">Edit</button>` : ""}
+                  </div>
+                </div>
+              `;
+            }).join("")}</div>
           </div>
-        `).join("") : `<p class="text-sm text-slate-500">No scheduled Tasks.</p>`;
+        `).join("") : `<p class="text-xs sm:text-sm text-slate-500">No scheduled Tasks.</p>`;
       }
     }
   </script>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen">
-  <div id="toast" class="hidden fixed bottom-4 right-4 z-50 bg-slate-900 text-white text-sm px-4 py-3 rounded-lg shadow-lg"></div>
+<body class="bg-slate-50 text-slate-900 min-h-screen overflow-x-hidden">
+  <div id="toast" class="hidden fixed bottom-3 right-3 z-50 bg-slate-900 text-white text-xs sm:text-sm px-3.5 py-2.5 rounded-lg shadow-lg"></div>
   <input id="jsonRestoreInput" type="file" accept=".json,application/json" onchange="handleJsonRestoreFile(event)" class="hidden" />
 
   <!-- AUTH -->
-  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-white p-6 rounded-2xl shadow-sm border space-y-4">
-      <div class="text-center space-y-1">
-        <h1 class="text-xl font-bold text-slate-900">TaskPro v9</h1>
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-sm bg-white p-5 sm:p-6 rounded-2xl shadow-sm border space-y-3.5 min-w-0">
+      <div class="text-center space-y-0.5">
+        <h1 class="text-lg sm:text-xl font-bold text-slate-900">NotePro</h1>
         <p class="text-xs text-slate-500">Project · Milestone · Task · Checklist</p>
       </div>
       <input id="authEmail" type="email" placeholder="Email address" class="w-full border rounded-lg px-3 py-2 text-sm" />
@@ -1571,63 +1683,69 @@
   </div>
 
   <!-- APP -->
-  <div id="appScreen" class="hidden min-h-screen flex flex-col">
-    <header class="bg-white border-b px-4 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-20">
-      <div class="flex items-center gap-2.5">
-        <span class="font-bold text-blue-600 text-base">TaskPro v9</span>
-        <span id="userEmailBadge" class="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full"></span>
+  <div id="appScreen" class="hidden min-h-screen flex flex-col max-w-full overflow-x-hidden">
+    <header class="bg-white border-b px-2.5 sm:px-4 py-2 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 sticky top-0 z-20">
+      <div class="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="font-bold text-blue-600 text-sm sm:text-base shrink-0">NotePro</span>
+          <span id="userEmailBadge" class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full truncate max-w-[185px] sm:max-w-none"></span>
+        </div>
+        <button onclick="handleLogout()" class="sm:hidden px-2 py-1 text-[11px] rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 shrink-0">Out</button>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5">
-        <button onclick="setViewMode('list')" class="px-2.5 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">List</button>
-        <button onclick="setViewMode('kanban')" class="px-2.5 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">Kanban</button>
-        <button onclick="setViewMode('calendar')" class="px-2.5 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">Calendar</button>
 
-        <div class="inline-flex items-center gap-1">
-          <button id="topBtnAddProject" onclick="openProjectModal()" class="px-2.5 py-1.5 text-xs rounded-lg border font-medium transition-colors">Add Project</button>
+      <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
+        <div class="inline-flex rounded-lg border bg-slate-50 p-0.5">
+          <button onclick="setViewMode('list')" class="px-2 py-1 text-[11px] rounded-md hover:bg-white font-medium">List</button>
+          <button onclick="setViewMode('kanban')" class="px-2 py-1 text-[11px] rounded-md hover:bg-white font-medium">Kanban</button>
+          <button onclick="setViewMode('calendar')" class="px-2 py-1 text-[11px] rounded-md hover:bg-white font-medium">Calendar</button>
+        </div>
+
+        <div class="inline-flex items-center gap-0.5 sm:gap-1">
+          <button id="topBtnAddProject" onclick="openProjectModal()" class="px-2 py-1 sm:px-2.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Project</button>
           <span id="pickerAddProject"></span>
         </div>
 
-        <div class="inline-flex items-center gap-1">
-          <button id="topBtnAddMilestone" onclick="openMilestoneModal()" class="px-2.5 py-1.5 text-xs rounded-lg border font-medium transition-colors">Add Milestone</button>
+        <div class="inline-flex items-center gap-0.5 sm:gap-1">
+          <button id="topBtnAddMilestone" onclick="openMilestoneModal()" class="px-2 py-1 sm:px-2.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Milestone</button>
           <span id="pickerAddMilestone"></span>
         </div>
 
-        <div class="inline-flex items-center gap-1">
-          <button id="topBtnAddTask" onclick="openTaskModal()" class="px-2.5 py-1.5 text-xs rounded-lg border font-medium transition-colors">Add Task</button>
+        <div class="inline-flex items-center gap-0.5 sm:gap-1">
+          <button id="topBtnAddTask" onclick="openTaskModal()" class="px-2 py-1 sm:px-2.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Task</button>
           <span id="pickerAddTask"></span>
         </div>
 
-        <button onclick="openSettingsModal()" class="px-2.5 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-800 font-medium">Settings</button>
-        <button onclick="handleLogout()" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800">Sign Out</button>
+        <button onclick="openSettingsModal()" class="px-2 py-1 sm:px-2.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-800 font-medium">Settings</button>
+        <button onclick="handleLogout()" class="hidden sm:inline-block px-2.5 py-1 text-xs rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800">Sign Out</button>
       </div>
     </header>
 
-    <div class="flex-1 grid grid-cols-1 md:grid-cols-4">
-      <aside class="bg-slate-100 border-r p-4 space-y-4">
-        <div class="font-semibold text-sm text-slate-800">Projects (Private by default)</div>
-        <div class="flex gap-1.5">
-          <input id="newProjectName" type="text" placeholder="Project name..." class="flex-1 bg-white border rounded-lg px-2.5 py-1.5 text-sm" />
-          <button onclick="createProjectFromSidebar()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 rounded-lg text-xs font-medium">Add</button>
+    <div class="flex-1 grid grid-cols-1 md:grid-cols-4 min-w-0">
+      <aside class="bg-slate-100 border-b md:border-b-0 md:border-r p-2.5 sm:p-4 space-y-2.5 sm:space-y-3 min-w-0">
+        <div class="font-semibold text-xs sm:text-sm text-slate-800">Projects (Private by default)</div>
+        <div class="flex gap-1.5 min-w-0">
+          <input id="newProjectName" type="text" placeholder="Project name..." class="flex-1 min-w-0 bg-white border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm" />
+          <button onclick="createProjectFromSidebar()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 rounded-lg text-xs font-medium shrink-0">Add</button>
         </div>
-        <div id="projectList" class="space-y-1"></div>
-        <div class="text-[11px] text-slate-500 border-t pt-3 space-y-1">
+        <div id="projectList" class="space-y-1 max-h-40 md:max-h-none overflow-y-auto"></div>
+        <div class="hidden md:block text-[11px] text-slate-500 border-t pt-3 space-y-1">
           <div class="font-semibold text-slate-600">Hierarchy:</div>
           <div>Project › Milestone › Task › Checklist</div>
         </div>
       </aside>
 
-      <main class="md:col-span-3 p-4">
-        <div id="taskContainer"></div>
+      <main class="md:col-span-3 p-2.5 sm:p-4 min-w-0">
+        <div id="taskContainer" class="min-w-0"></div>
       </main>
     </div>
   </div>
 
   <!-- SETTINGS MODAL -->
-  <div id="settingsModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto shadow-lg">
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 space-y-3.5 max-h-[90vh] overflow-y-auto shadow-lg min-w-0">
       <div class="flex items-center justify-between border-b pb-2.5">
-        <h3 class="font-bold text-base">Settings — Pastel Colors & Backup</h3>
-        <button onclick="closeSettingsModal()" class="text-xs text-slate-500 hover:text-slate-800">✕</button>
+        <h3 class="font-bold text-sm sm:text-base">NotePro Settings</h3>
+        <button onclick="closeSettingsModal()" class="text-xs text-slate-500 hover:text-slate-800 px-1.5">✕</button>
       </div>
 
       <div class="space-y-2">
@@ -1650,7 +1768,7 @@
         </div>
       </div>
 
-      <div class="flex items-center justify-between pt-3 border-t">
+      <div class="flex items-center justify-between gap-2 pt-3 border-t">
         <button type="button" onclick="resetAllColorsToDefault()" class="px-3 py-1.5 text-xs rounded-lg border border-red-200 text-red-700 hover:bg-red-50 font-medium">Reset Default Colors</button>
         <button type="button" onclick="closeSettingsModal()" class="px-4 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Done</button>
       </div>
@@ -1658,17 +1776,19 @@
   </div>
 
   <!-- SHARE MODAL -->
-  <div id="shareModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 shadow-lg">
-      <h3 id="shareProjTitle" class="font-bold text-base">Share Project</h3>
+  <div id="shareModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-4 sm:p-5 space-y-3 shadow-lg min-w-0">
+      <h3 id="shareProjTitle" class="font-bold text-sm sm:text-base truncate">Share Project</h3>
       <input id="shareProjId" type="hidden" />
-      <div class="flex gap-2">
-        <input id="shareEmailInput" type="email" placeholder="Member email..." class="flex-1 border rounded-lg px-2.5 py-1.5 text-sm" />
-        <select id="shareRoleSelect" class="border rounded-lg px-2 py-1.5 text-sm">
-          <option value="view">View</option>
-          <option value="edit">Edit</option>
-        </select>
-        <button onclick="addProjectMember()" class="bg-blue-600 text-white px-3 rounded-lg text-xs font-medium">Invite</button>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="shareEmailInput" type="email" placeholder="Member email..." class="flex-1 min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm" />
+        <div class="flex gap-2">
+          <select id="shareRoleSelect" class="border rounded-lg px-2 py-1.5 text-xs sm:text-sm bg-white">
+            <option value="view">View</option>
+            <option value="edit">Edit</option>
+          </select>
+          <button onclick="addProjectMember()" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium shrink-0">Invite</button>
+        </div>
       </div>
       <div id="shareMembersList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
       <div class="flex justify-end pt-2 border-t">
@@ -1678,36 +1798,36 @@
   </div>
 
   <!-- PROJECT MODAL -->
-  <div id="projectModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto shadow-lg">
-      <h2 class="font-bold text-base">Add Project</h2>
+  <div id="projectModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 space-y-2.5 max-h-[90vh] overflow-y-auto shadow-lg min-w-0">
+      <h2 class="font-bold text-sm sm:text-base">Add Project</h2>
       <div>
-        <label class="text-xs text-slate-500 font-medium">Project Name *</label>
-        <input id="modalProjectName" type="text" placeholder="Project name" class="w-full border rounded-lg px-3 py-2 text-sm mt-0.5" />
+        <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Project Name *</label>
+        <input id="modalProjectName" type="text" placeholder="Project name" class="w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5" />
       </div>
 
-      <div class="border-t pt-3 space-y-2.5 bg-slate-50 p-3 rounded-xl">
-        <div class="text-xs font-semibold text-purple-800">Optional: Add Milestone</div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input id="projOptMilestoneTitle" type="text" placeholder="Milestone title (optional)" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-          <input id="projOptMilestoneDue" type="datetime-local" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+      <div class="border-t pt-2.5 space-y-2 bg-slate-50 p-2.5 sm:p-3 rounded-xl min-w-0">
+        <div class="text-[11px] sm:text-xs font-semibold text-purple-800">Optional: Add Milestone</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
+          <input id="projOptMilestoneTitle" type="text" placeholder="Milestone title" class="w-full border rounded-lg px-2 py-1 text-xs bg-white" />
+          <input id="projOptMilestoneDue" type="datetime-local" class="w-full border rounded-lg bg-white" />
         </div>
 
-        <div class="border-t pt-2.5 space-y-2">
-          <div class="text-xs font-semibold text-blue-800">Optional: Add Task</div>
-          <input id="projOptTaskTitle" type="text" placeholder="Task title (optional)" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <select id="projOptTaskPriority" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+        <div class="border-t pt-2 space-y-1.5">
+          <div class="text-[11px] sm:text-xs font-semibold text-blue-800">Optional: Add Task</div>
+          <input id="projOptTaskTitle" type="text" placeholder="Task title" class="w-full border rounded-lg px-2 py-1 text-xs bg-white" />
+          <div class="grid grid-cols-3 gap-1.5">
+            <select id="projOptTaskPriority" class="w-full border rounded-lg px-1.5 py-1 text-xs bg-white">
               <option value="High">High</option>
               <option value="Medium" selected>Medium</option>
               <option value="Low">Low</option>
             </select>
-            <select id="projOptTaskStatus" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+            <select id="projOptTaskStatus" class="w-full border rounded-lg px-1.5 py-1 text-xs bg-white">
               <option value="To Do">To Do</option>
               <option value="In Progress">In Progress</option>
               <option value="Done">Done</option>
             </select>
-            <select id="projOptTaskRepeat" onchange="toggleCustomDaysInput('projOptTaskRepeat', 'projOptCustomDaysWrap')" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+            <select id="projOptTaskRepeat" onchange="toggleCustomDaysInput('projOptTaskRepeat', 'projOptCustomDaysWrap')" class="w-full border rounded-lg px-1.5 py-1 text-xs bg-white">
               <option value="none">Once</option>
               <option value="daily">Daily</option>
               <option value="weekly">Weekly</option>
@@ -1715,67 +1835,70 @@
               <option value="yearly">Yearly</option>
               <option value="custom_days">Every X days</option>
             </select>
-            <input id="projOptTaskDue" type="datetime-local" class="border rounded-lg px-2 py-1.5 text-xs bg-white" />
           </div>
-          <div id="projOptCustomDaysWrap" class="hidden flex items-center gap-2 text-xs">
-            <span class="text-slate-600">Repeat every</span>
-            <input id="projOptTaskRepeatDays" type="number" min="1" value="3" class="w-20 border rounded-lg px-2 py-1 text-xs bg-white" />
+          <div>
+            <label class="text-[10px] sm:text-[11px] text-slate-500">Due Date & Time</label>
+            <input id="projOptTaskDue" type="datetime-local" class="w-full border rounded-lg bg-white mt-0.5" />
+          </div>
+          <div id="projOptCustomDaysWrap" class="hidden flex items-center gap-1.5 text-xs">
+            <span class="text-slate-600">Every</span>
+            <input id="projOptTaskRepeatDays" type="number" min="1" value="3" class="w-16 border rounded-lg px-2 py-1 text-xs bg-white" />
             <span class="text-slate-600">days</span>
           </div>
         </div>
 
-        <div class="border-t pt-2.5 space-y-1.5">
+        <div class="border-t pt-2 space-y-1.5">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-emerald-800">Optional: Checklist</span>
-            <button type="button" onclick="addInlineChecklistRow('projOptChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">Add Item</button>
+            <span class="text-[11px] sm:text-xs font-semibold text-emerald-800">Optional: Checklist</span>
+            <button type="button" onclick="addInlineChecklistRow('projOptChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">+ Item</button>
           </div>
-          <div id="projOptChecklistList" class="space-y-1.5"></div>
+          <div id="projOptChecklistList" class="space-y-1"></div>
         </div>
       </div>
 
-      <div class="flex justify-end gap-2 pt-3 border-t">
-        <button onclick="closeProjectModal()" class="px-4 py-2 text-xs rounded-lg bg-slate-200">Cancel</button>
-        <button onclick="saveProjectModal()" class="px-4 py-2 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Project</button>
+      <div class="flex justify-end gap-2 pt-2.5 border-t">
+        <button onclick="closeProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button onclick="saveProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Project</button>
       </div>
     </div>
   </div>
 
   <!-- MILESTONE MODAL -->
-  <div id="milestoneModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto shadow-lg">
-      <h2 class="font-bold text-base">Add Milestone</h2>
+  <div id="milestoneModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 space-y-2.5 max-h-[90vh] overflow-y-auto shadow-lg min-w-0">
+      <h2 class="font-bold text-sm sm:text-base">Add Milestone</h2>
       <div>
-        <label class="text-xs text-slate-500 font-medium">Project *</label>
-        <select id="milestoneProjectId" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5 bg-white"></select>
+        <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Project *</label>
+        <select id="milestoneProjectId" class="w-full border rounded-lg px-2 py-1.5 text-xs sm:text-sm mt-0.5 bg-white"></select>
       </div>
       <div>
-        <label class="text-xs text-slate-500 font-medium">Milestone Title *</label>
-        <input id="milestoneTitle" type="text" placeholder="Milestone title" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5" />
+        <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Milestone Title *</label>
+        <input id="milestoneTitle" type="text" placeholder="Milestone title" class="w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5" />
       </div>
       <div>
-        <label class="text-xs text-slate-500">Target Date</label>
-        <input id="milestoneDue" type="datetime-local" class="w-full border rounded-lg px-2.5 py-1.5 text-sm mt-0.5" />
+        <label class="text-[11px] sm:text-xs text-slate-500">Target Date</label>
+        <input id="milestoneDue" type="datetime-local" class="w-full border rounded-lg mt-0.5 bg-white" />
       </div>
       <div>
-        <label class="text-xs text-slate-500">Description</label>
-        <textarea id="milestoneDesc" rows="2" placeholder="Description" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5"></textarea>
+        <label class="text-[11px] sm:text-xs text-slate-500">Description</label>
+        <textarea id="milestoneDesc" rows="2" placeholder="Description" class="w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5"></textarea>
       </div>
 
-      <div id="msInlineExtras" class="border-t pt-3 space-y-2.5 bg-slate-50 p-3 rounded-xl">
-        <div class="text-xs font-semibold text-blue-800">Optional: Add Task</div>
-        <input id="msOptTaskTitle" type="text" placeholder="Task title (optional)" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <select id="msOptTaskPriority" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+      <div id="msInlineExtras" class="border-t pt-2.5 space-y-2 bg-slate-50 p-2.5 sm:p-3 rounded-xl min-w-0">
+        <div class="text-[11px] sm:text-xs font-semibold text-blue-800">Optional: Add Task</div>
+        <input id="msOptTaskTitle" type="text" placeholder="Task title" class="w-full border rounded-lg px-2 py-1 text-xs bg-white" />
+        <div class="grid grid-cols-3 gap-1.5">
+          <select id="msOptTaskPriority" class="w-full border rounded-lg px-1.5 py-1 text-xs bg-white">
             <option value="High">High</option>
             <option value="Medium" selected>Medium</option>
             <option value="Low">Low</option>
           </select>
-          <select id="msOptTaskStatus" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+          <select id="msOptTaskStatus" class="w-full border rounded-lg px-1.5 py-1 text-xs bg-white">
             <option value="To Do">To Do</option>
             <option value="In Progress">In Progress</option>
             <option value="Done">Done</option>
           </select>
-          <select id="msOptTaskRepeat" onchange="toggleCustomDaysInput('msOptTaskRepeat', 'msOptCustomDaysWrap')" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+          <select id="msOptTaskRepeat" onchange="toggleCustomDaysInput('msOptTaskRepeat', 'msOptCustomDaysWrap')" class="w-full border rounded-lg px-1.5 py-1 text-xs bg-white">
             <option value="none">Once</option>
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
@@ -1783,70 +1906,73 @@
             <option value="yearly">Yearly</option>
             <option value="custom_days">Every X days</option>
           </select>
-          <input id="msOptTaskDue" type="datetime-local" class="border rounded-lg px-2 py-1.5 text-xs bg-white" />
         </div>
-        <div id="msOptCustomDaysWrap" class="hidden flex items-center gap-2 text-xs">
-          <span class="text-slate-600">Repeat every</span>
-          <input id="msOptTaskRepeatDays" type="number" min="1" value="3" class="w-20 border rounded-lg px-2 py-1 text-xs bg-white" />
+        <div>
+          <label class="text-[10px] sm:text-[11px] text-slate-500">Due Date & Time</label>
+          <input id="msOptTaskDue" type="datetime-local" class="w-full border rounded-lg bg-white mt-0.5" />
+        </div>
+        <div id="msOptCustomDaysWrap" class="hidden flex items-center gap-1.5 text-xs">
+          <span class="text-slate-600">Every</span>
+          <input id="msOptTaskRepeatDays" type="number" min="1" value="3" class="w-16 border rounded-lg px-2 py-1 text-xs bg-white" />
           <span class="text-slate-600">days</span>
         </div>
 
-        <div class="border-t pt-2.5 space-y-1.5">
+        <div class="border-t pt-2 space-y-1.5">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-emerald-800">Optional: Checklist</span>
-            <button type="button" onclick="addInlineChecklistRow('msOptChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">Add Item</button>
+            <span class="text-[11px] sm:text-xs font-semibold text-emerald-800">Optional: Checklist</span>
+            <button type="button" onclick="addInlineChecklistRow('msOptChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">+ Item</button>
           </div>
-          <div id="msOptChecklistList" class="space-y-1.5"></div>
+          <div id="msOptChecklistList" class="space-y-1"></div>
         </div>
       </div>
 
-      <div class="flex justify-end gap-2 pt-3 border-t">
-        <button onclick="closeMilestoneModal()" class="px-4 py-2 text-xs rounded-lg bg-slate-200">Cancel</button>
-        <button onclick="saveMilestone()" class="px-4 py-2 text-xs rounded-lg bg-purple-700 text-white font-medium">Add Milestone</button>
+      <div class="flex justify-end gap-2 pt-2.5 border-t">
+        <button onclick="closeMilestoneModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button onclick="saveMilestone()" class="px-3.5 py-1.5 text-xs rounded-lg bg-purple-700 text-white font-medium">Add Milestone</button>
       </div>
     </div>
   </div>
 
   <!-- TASK MODAL -->
-  <div id="taskModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto shadow-lg">
-      <h2 class="font-bold text-base">Add Task</h2>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <div>
-          <label class="text-xs text-slate-500 font-medium">Project *</label>
-          <select id="taskProjectId" onchange="onTaskProjectChange()" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5 bg-white"></select>
+  <div id="taskModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 space-y-2.5 max-h-[90vh] overflow-y-auto shadow-lg min-w-0">
+      <h2 class="font-bold text-sm sm:text-base">Add Task</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
+        <div class="min-w-0">
+          <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Project *</label>
+          <select id="taskProjectId" onchange="onTaskProjectChange()" class="w-full border rounded-lg px-2 py-1.5 text-xs sm:text-sm mt-0.5 bg-white"></select>
         </div>
-        <div>
-          <label class="text-xs text-slate-500 font-medium">Milestone *</label>
-          <select id="taskMilestoneId" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5 bg-white"></select>
+        <div class="min-w-0">
+          <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Milestone *</label>
+          <select id="taskMilestoneId" class="w-full border rounded-lg px-2 py-1.5 text-xs sm:text-sm mt-0.5 bg-white"></select>
         </div>
       </div>
 
       <div>
-        <label class="text-xs text-slate-500 font-medium">Task Title *</label>
-        <input id="taskTitle" type="text" placeholder="Task title" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5" />
+        <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Task Title *</label>
+        <input id="taskTitle" type="text" placeholder="Task title" class="w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5" />
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <div>
-          <label class="text-xs text-slate-500">Priority</label>
-          <select id="taskPriority" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5">
+      <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+        <div class="min-w-0">
+          <label class="text-[10px] sm:text-xs text-slate-500">Priority</label>
+          <select id="taskPriority" class="w-full border rounded-lg px-1.5 py-1.5 text-xs sm:text-sm mt-0.5 bg-white">
             <option value="High">High</option>
             <option value="Medium" selected>Medium</option>
             <option value="Low">Low</option>
           </select>
         </div>
-        <div>
-          <label class="text-xs text-slate-500">Status (when no Checklist)</label>
-          <select id="taskStatus" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5">
+        <div class="min-w-0">
+          <label class="text-[10px] sm:text-xs text-slate-500">Status</label>
+          <select id="taskStatus" class="w-full border rounded-lg px-1.5 py-1.5 text-xs sm:text-sm mt-0.5 bg-white">
             <option value="To Do">To Do</option>
             <option value="In Progress">In Progress</option>
             <option value="Done">Done</option>
           </select>
         </div>
-        <div>
-          <label class="text-xs text-slate-500 font-medium">Repeat</label>
-          <select id="taskRepeat" onchange="toggleCustomDaysInput('taskRepeat', 'taskCustomDaysWrap')" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5 bg-white">
+        <div class="min-w-0">
+          <label class="text-[10px] sm:text-xs text-slate-500 font-medium">Repeat</label>
+          <select id="taskRepeat" onchange="toggleCustomDaysInput('taskRepeat', 'taskCustomDaysWrap')" class="w-full border rounded-lg px-1.5 py-1.5 text-xs sm:text-sm mt-0.5 bg-white">
             <option value="none">Once</option>
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
@@ -1857,38 +1983,38 @@
         </div>
       </div>
 
-      <div id="taskCustomDaysWrap" class="hidden flex items-center gap-2 text-xs bg-slate-50 border rounded-lg px-3 py-2">
-        <span class="text-slate-600 font-medium">Repeat every</span>
-        <input id="taskRepeatDays" type="number" min="1" value="3" class="w-20 border rounded-lg px-2 py-1 text-sm bg-white" />
+      <div id="taskCustomDaysWrap" class="hidden flex items-center gap-1.5 text-xs bg-slate-50 border rounded-lg px-2.5 py-1.5">
+        <span class="text-slate-600 font-medium">Every</span>
+        <input id="taskRepeatDays" type="number" min="1" value="3" class="w-16 border rounded-lg px-2 py-1 text-xs bg-white" />
         <span class="text-slate-600 font-medium">days</span>
       </div>
 
-      <div class="grid grid-cols-2 gap-2">
-        <div>
-          <label class="text-xs text-slate-500">Due Date</label>
-          <input id="taskDue" type="datetime-local" class="w-full border rounded-lg px-2.5 py-1.5 text-sm mt-0.5" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
+        <div class="min-w-0">
+          <label class="text-[10px] sm:text-xs text-slate-500">Due Date</label>
+          <input id="taskDue" type="datetime-local" class="w-full border rounded-lg mt-0.5 bg-white" />
         </div>
-        <div>
-          <label class="text-xs text-slate-500">Lead Reminder (minutes)</label>
-          <input id="taskLeadMinutes" type="number" min="0" value="30" class="w-full border rounded-lg px-2.5 py-1.5 text-sm mt-0.5" />
+        <div class="min-w-0">
+          <label class="text-[10px] sm:text-xs text-slate-500">Reminder (min before)</label>
+          <input id="taskLeadMinutes" type="number" min="0" value="30" class="w-full border rounded-lg px-2 py-1 text-xs sm:text-sm mt-0.5 bg-white" />
         </div>
       </div>
 
-      <input id="taskAssignee" type="email" placeholder="Assignee email" class="w-full border rounded-lg px-3 py-2 text-sm" />
-      <input id="taskUrl" type="url" placeholder="Reference URL" class="w-full border rounded-lg px-3 py-2 text-sm" />
-      <textarea id="taskDesc" rows="2" placeholder="Notes" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+      <input id="taskAssignee" type="email" placeholder="Assignee email" class="w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm" />
+      <input id="taskUrl" type="url" placeholder="Reference URL" class="w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm" />
+      <textarea id="taskDesc" rows="2" placeholder="Notes" class="w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm"></textarea>
 
-      <div class="border-t pt-2.5 space-y-2 bg-slate-50 p-3 rounded-xl">
+      <div class="border-t pt-2 space-y-1.5 bg-slate-50 p-2.5 sm:p-3 rounded-xl min-w-0">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-emerald-800">Checklist (optional)</span>
-          <button type="button" onclick="addInlineChecklistRow('taskChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">Add Item</button>
+          <span class="text-[11px] sm:text-xs font-semibold text-emerald-800">Checklist (optional)</span>
+          <button type="button" onclick="addInlineChecklistRow('taskChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">+ Item</button>
         </div>
-        <div id="taskChecklistList" class="space-y-1.5"></div>
+        <div id="taskChecklistList" class="space-y-1"></div>
       </div>
 
-      <div class="flex justify-end gap-2 pt-3 border-t">
-        <button onclick="closeTaskModal()" class="px-4 py-2 text-xs rounded-lg bg-slate-200">Cancel</button>
-        <button onclick="saveTask()" class="px-4 py-2 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Task</button>
+      <div class="flex justify-end gap-2 pt-2.5 border-t">
+        <button onclick="closeTaskModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button onclick="saveTask()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Task</button>
       </div>
     </div>
   </div>
