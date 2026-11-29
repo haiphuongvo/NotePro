@@ -82,27 +82,31 @@
         return true;
       } catch (err) {
         app = null; auth = null; db = null;
-        firebaseInitError = err?.message || "Lỗi khởi tạo Firebase";
+        firebaseInitError = err?.message || "Firebase initialization error";
         return false;
       }
     }
 
+    // Xếp bảng màu theo thứ tự tone: Warm -> Green/Teal -> Cool Blue/Purple -> Neutral
     const PASTEL_PALETTE = [
-      { id: "pastel_sky", label: "Pastel Sky", bg: "#dbeafe", hover: "#bfdbfe", border: "#93c5fd", text: "#1e3a8a" },
-      { id: "pastel_lavender", label: "Pastel Lavender", bg: "#ede9fe", hover: "#ddd6fe", border: "#c4b5fd", text: "#4c1d95" },
-      { id: "pastel_mint", label: "Pastel Mint", bg: "#d1fae5", hover: "#a7f3d0", border: "#6ee7b7", text: "#064e3b" },
-      { id: "pastel_peach", label: "Pastel Peach", bg: "#ffedd5", hover: "#fed7aa", border: "#fdba74", text: "#7c2d12" },
-      { id: "pastel_rose", label: "Pastel Rose", bg: "#ffe4e6", hover: "#fecdd3", border: "#fda4af", text: "#881337" },
-      { id: "pastel_lemon", label: "Pastel Lemon", bg: "#fef9c3", hover: "#fef08a", border: "#fde047", text: "#713f12" },
-      { id: "pastel_teal", label: "Pastel Teal", bg: "#ccfbf1", hover: "#99f6e4", border: "#5eead4", text: "#134e4a" },
-      { id: "pastel_pink", label: "Pastel Pink", bg: "#fce7f3", hover: "#fbcfe8", border: "#f9a8d4", text: "#831843" },
-      { id: "pastel_indigo", label: "Pastel Indigo", bg: "#e0e7ff", hover: "#c7d2fe", border: "#a5b4fc", text: "#312e81" },
-      { id: "pastel_sage", label: "Pastel Sage", bg: "#dcfce7", hover: "#bbf7d0", border: "#86efac", text: "#14532d" },
-      { id: "pastel_apricot", label: "Pastel Apricot", bg: "#fae8ff", hover: "#f5d0fe", border: "#f0abfc", text: "#701a75" },
-      { id: "pastel_cyan", label: "Pastel Cyan", bg: "#cffafe", hover: "#a5f3fc", border: "#67e8f9", text: "#164e63" },
-      { id: "pastel_sand", label: "Pastel Sand", bg: "#fef3c7", hover: "#fde68a", border: "#fcd34d", text: "#78350f" },
-      { id: "pastel_periwinkle", label: "Pastel Periwinkle", bg: "#e0f2fe", hover: "#bae6fd", border: "#7dd3fc", text: "#0c4a6e" },
-      { id: "pastel_stone", label: "Pastel Stone", bg: "#f1f5f9", hover: "#e2e8f0", border: "#cbd5e1", text: "#1e293b" }
+      { id: "pastel_rose", label: "Pastel Rose", tone: "Warm", bg: "#ffe4e6", hover: "#fecdd3", border: "#fda4af", text: "#881337" },
+      { id: "pastel_pink", label: "Pastel Pink", tone: "Warm", bg: "#fce7f3", hover: "#fbcfe8", border: "#f9a8d4", text: "#831843" },
+      { id: "pastel_peach", label: "Pastel Peach", tone: "Warm", bg: "#ffedd5", hover: "#fed7aa", border: "#fdba74", text: "#7c2d12" },
+      { id: "pastel_sand", label: "Pastel Sand", tone: "Warm", bg: "#fef3c7", hover: "#fde68a", border: "#fcd34d", text: "#78350f" },
+      { id: "pastel_lemon", label: "Pastel Lemon", tone: "Warm", bg: "#fef9c3", hover: "#fef08a", border: "#fde047", text: "#713f12" },
+
+      { id: "pastel_sage", label: "Pastel Sage", tone: "Green / Teal", bg: "#dcfce7", hover: "#bbf7d0", border: "#86efac", text: "#14532d" },
+      { id: "pastel_mint", label: "Pastel Mint", tone: "Green / Teal", bg: "#d1fae5", hover: "#a7f3d0", border: "#6ee7b7", text: "#064e3b" },
+      { id: "pastel_teal", label: "Pastel Teal", tone: "Green / Teal", bg: "#ccfbf1", hover: "#99f6e4", border: "#5eead4", text: "#134e4a" },
+      { id: "pastel_cyan", label: "Pastel Cyan", tone: "Green / Teal", bg: "#cffafe", hover: "#a5f3fc", border: "#67e8f9", text: "#164e63" },
+
+      { id: "pastel_periwinkle", label: "Pastel Periwinkle", tone: "Blue / Purple", bg: "#e0f2fe", hover: "#bae6fd", border: "#7dd3fc", text: "#0c4a6e" },
+      { id: "pastel_sky", label: "Pastel Sky", tone: "Blue / Purple", bg: "#dbeafe", hover: "#bfdbfe", border: "#93c5fd", text: "#1e3a8a" },
+      { id: "pastel_indigo", label: "Pastel Indigo", tone: "Blue / Purple", bg: "#e0e7ff", hover: "#c7d2fe", border: "#a5b4fc", text: "#312e81" },
+      { id: "pastel_lavender", label: "Pastel Lavender", tone: "Blue / Purple", bg: "#ede9fe", hover: "#ddd6fe", border: "#c4b5fd", text: "#4c1d95" },
+      { id: "pastel_apricot", label: "Pastel Orchid", tone: "Blue / Purple", bg: "#fae8ff", hover: "#f5d0fe", border: "#f0abfc", text: "#701a75" },
+
+      { id: "pastel_stone", label: "Pastel Stone", tone: "Neutral", bg: "#f1f5f9", hover: "#e2e8f0", border: "#cbd5e1", text: "#1e293b" }
     ];
 
     const DEFAULT_BTN_COLORS = {
@@ -132,18 +136,19 @@
     let localMode = false;
     let reminderTimer = null;
 
-    // Kanban mặc định thu gọn cả 3 cột để người dùng tự mở cột cần xem
     let expandedKanbanCols = {
       "To Do": false,
       "In Progress": false,
       "Done": false
     };
+    let expandedCalendarDays = {};
 
     let editingProjectId = null;
     let editingMilestoneId = null;
     let editingTaskId = null;
 
     const LOCAL_KEY = "notepro_local_store_v1";
+    const REMINDER_CACHE_KEY = "notepro_notified_cache_v1";
 
     const encodeKey = (email) =>
       (email || "").trim().toLowerCase().replace(/\./g, "_dot_").replace(/@/g, "_at_");
@@ -160,7 +165,6 @@
       window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
     };
 
-    // Chuyển đổi ngày giờ sang định dạng hh:mm dd/mm/yyyy
     function formatDateTimeDisplay(raw) {
       if (!raw) return "";
       const str = String(raw).trim();
@@ -169,8 +173,15 @@
         const [, yyyy, mm, dd, hh = "00", min = "00"] = isoMatch;
         return `${hh}:${min} ${dd}/${mm}/${yyyy}`;
       }
-      const dmyMatch = str.match(/^(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})$/);
-      if (dmyMatch) return str;
+      const dmyMatch = str.match(/^(\d{1,2}):(\d{2})\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (dmyMatch) {
+        const hh = String(dmyMatch[1]).padStart(2, "0");
+        const min = String(dmyMatch[2]).padStart(2, "0");
+        const dd = String(dmyMatch[3]).padStart(2, "0");
+        const mm = String(dmyMatch[4]).padStart(2, "0");
+        const yyyy = dmyMatch[5];
+        return `${hh}:${min} ${dd}/${mm}/${yyyy}`;
+      }
       const d = new Date(str);
       if (!Number.isNaN(d.getTime())) {
         const hh = String(d.getHours()).padStart(2, "0");
@@ -183,10 +194,14 @@
       return str;
     }
 
-    // Chuyển hh:mm dd/mm/yyyy hoặc yyyy-mm-ddThh:mm về ISO local để tính giờ nhắc chuẩn xác
-    function parseDateTimeToIsoLocal(raw) {
+    function toDatetimeLocalValue(raw) {
       if (!raw) return "";
       const str = String(raw).trim();
+      const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+      if (isoMatch) {
+        const [, yyyy, mm, dd, hh = "00", min = "00"] = isoMatch;
+        return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+      }
       const dmyMatch = str.match(/^(\d{1,2}):(\d{2})\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
       if (dmyMatch) {
         const hh = String(dmyMatch[1]).padStart(2, "0");
@@ -196,13 +211,16 @@
         const yyyy = dmyMatch[5];
         return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
       }
-      const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
-      if (isoMatch) {
-        const [, yyyy, mm, dd, hh = "00", min = "00"] = isoMatch;
-        return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
-      }
-      return str;
+      return "";
     }
+
+    window.syncDatePreviewLabel = (inputId, previewId) => {
+      const inp = document.getElementById(inputId);
+      const prev = document.getElementById(previewId);
+      if (!inp || !prev) return;
+      const formatted = formatDateTimeDisplay(inp.value);
+      prev.textContent = formatted ? `hh:mm dd/mm/yyyy: ${formatted}` : "Format: hh:mm dd/mm/yyyy";
+    };
 
     const updateSyncBadge = () => {
       const badge = document.getElementById("syncStatusBadge");
@@ -352,16 +370,26 @@
       showToast(`Color set to ${c.label}.`);
     };
 
+    // Hiển thị bảng màu xếp đúng thứ tự tone
     const renderPastelSwatchesHtml = (targetType, key, currentId) => {
+      const tones = ["Warm", "Green / Teal", "Blue / Purple", "Neutral"];
       return `
-        <div class="flex flex-wrap items-center gap-1.5">
-          ${PASTEL_PALETTE.map(c => `
-            <button type="button"
-              onclick="${targetType === "btn" ? `previewSettingsBtnColor('${key}', '${c.id}')` : `previewSettingsKanbanColor('${key}', '${c.id}')`}"
-              title="${c.label}"
-              class="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[10px] font-bold transition-transform ${c.id === currentId ? "border-slate-900 scale-110" : "border-slate-300"}"
-              style="background-color:${c.bg};color:${c.text}">${c.id === currentId ? "✓" : ""}</button>
-          `).join("")}
+        <div class="space-y-1.5">
+          ${tones.map(toneName => {
+            const group = PASTEL_PALETTE.filter(c => c.tone === toneName);
+            return `
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] text-slate-400 w-20 shrink-0">${toneName}</span>
+                ${group.map(c => `
+                  <button type="button"
+                    onclick="${targetType === "btn" ? `previewSettingsBtnColor('${key}', '${c.id}')` : `previewSettingsKanbanColor('${key}', '${c.id}')`}"
+                    title="${c.label} (${c.tone})"
+                    class="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[10px] font-bold transition-transform ${c.id === currentId ? "border-slate-900 scale-110" : "border-slate-300"}"
+                    style="background-color:${c.bg};color:${c.text}">${c.id === currentId ? "✓" : ""}</button>
+                `).join("")}
+              </div>
+            `;
+          }).join("")}
         </div>
       `;
     };
@@ -629,7 +657,7 @@
               <span class="hidden sm:inline">${current.label}</span>
               <span class="text-[9px] text-slate-400">▾</span>
             </button>
-            <div id="${menuId}" class="color-dropdown-menu hidden absolute right-0 mt-1 w-44 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-50" onclick="event.stopPropagation()">
+            <div id="${menuId}" class="color-dropdown-menu hidden absolute right-0 mt-1 w-48 max-h-64 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-50" onclick="event.stopPropagation()">
               ${PASTEL_PALETTE.map(c => `
                 <button type="button" onclick="setButtonColor('${key}', '${c.id}')"
                   class="w-full flex items-center justify-between px-2.5 py-1.5 text-xs hover:bg-slate-100 ${c.id === current.id ? "bg-slate-50 font-semibold" : ""}">
@@ -650,7 +678,7 @@
     const showDbPermissionHint = (err) => {
       const msg = String(err?.message || err || "");
       if (msg.toUpperCase().includes("PERMISSION_DENIED")) {
-        showToast("Firebase permission_denied: kiểm tra Database Rules hoặc đăng nhập đúng tài khoản.", true);
+        showToast("Firebase permission_denied: check Database Rules or signed-in account.", true);
       } else {
         showToast(msg || "An error occurred", true);
       }
@@ -810,6 +838,20 @@
       return push(ref(db, collectionName)).key;
     }
 
+    function loadNotifiedCache() {
+      try {
+        return JSON.parse(localStorage.getItem(REMINDER_CACHE_KEY) || "{}");
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveNotifiedCache(cache) {
+      try {
+        localStorage.setItem(REMINDER_CACHE_KEY, JSON.stringify(cache));
+      } catch (_) {}
+    }
+
     function syncTasksToBackgroundWorker() {
       try {
         const serializedTasks = Object.entries(tasks).map(([id, t]) => ({
@@ -817,7 +859,7 @@
           title: t.title || "Task",
           status: t.status || "To Do",
           progress: calcTaskProgress(t),
-          dueDate: parseDateTimeToIsoLocal(t.dueDate),
+          dueDate: toDatetimeLocalValue(t.dueDate),
           leadMinutes: Number(t.leadMinutes) || 0,
           repeat: t.repeat || "none",
           repeatEveryValue: Number(t.repeatEveryValue ?? t.repeatEveryDays) || 1,
@@ -827,18 +869,24 @@
           lastNotifiedAt: Number(t.lastNotifiedAt) || 0
         }));
 
-        const req = indexedDB.open("NoteProBackgroundDB", 1);
-        req.onupgradeneeded = (e) => {
-          const idb = e.target.result;
-          if (!idb.objectStoreNames.contains("schedules")) {
-            idb.createObjectStore("schedules", { keyPath: "key" });
-          }
-        };
-        req.onsuccess = (e) => {
-          const idb = e.target.result;
-          const tx = idb.transaction("schedules", "readwrite");
-          tx.objectStore("schedules").put({ key: "tasks_snapshot", tasks: serializedTasks, updatedAt: Date.now() });
-        };
+        try {
+          localStorage.setItem("notepro_tasks_worker_cache", JSON.stringify(serializedTasks));
+        } catch (_) {}
+
+        if ("indexedDB" in window) {
+          const req = indexedDB.open("NoteProBackgroundDB", 1);
+          req.onupgradeneeded = (e) => {
+            const idb = e.target.result;
+            if (!idb.objectStoreNames.contains("schedules")) {
+              idb.createObjectStore("schedules", { keyPath: "key" });
+            }
+          };
+          req.onsuccess = (e) => {
+            const idb = e.target.result;
+            const tx = idb.transaction("schedules", "readwrite");
+            tx.objectStore("schedules").put({ key: "tasks_snapshot", tasks: serializedTasks, updatedAt: Date.now() });
+          };
+        }
 
         if (navigator.serviceWorker?.controller) {
           navigator.serviceWorker.controller.postMessage({
@@ -853,71 +901,91 @@
       const badge = document.getElementById("pushPermissionStatus");
       if (!badge) return;
       if (!("Notification" in window)) {
-        badge.textContent = "Not supported on this browser";
+        badge.textContent = "Not supported";
         badge.className = "text-[11px] font-semibold text-red-600";
         return;
       }
       const p = Notification.permission;
       if (p === "granted") {
-        badge.textContent = "Active";
+        badge.textContent = "Enabled";
         badge.className = "text-[11px] font-semibold text-emerald-700";
       } else if (p === "denied") {
         badge.textContent = "Blocked";
         badge.className = "text-[11px] font-semibold text-red-600";
       } else {
-        badge.textContent = "";
-        badge.className = "hidden";
+        badge.textContent = "Off";
+        badge.className = "text-[11px] font-semibold text-slate-500";
       }
     }
 
     async function triggerSystemNotification(title, body, tag = "notepro_alert") {
       showToast(`${title}: ${body}`);
-      if (!("Notification" in window) || Notification.permission !== "granted") return;
-      try {
-        if (activeSwRegistration && typeof activeSwRegistration.showNotification === "function") {
-          await activeSwRegistration.showNotification(title, {
-            tag,
-            renotify: true,
-            body,
-            icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png"
-          });
-          return;
+      if (!("Notification" in window)) return;
+
+      if (Notification.permission === "granted") {
+        let shownViaSw = false;
+        try {
+          if (!activeSwRegistration && "serviceWorker" in navigator) {
+            activeSwRegistration = await navigator.serviceWorker.ready;
+          }
+          if (activeSwRegistration && typeof activeSwRegistration.showNotification === "function") {
+            await activeSwRegistration.showNotification(title, {
+              tag,
+              renotify: true,
+              body,
+              vibrate: [200, 100, 200],
+              icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png"
+            });
+            shownViaSw = true;
+          }
+        } catch (_) {}
+
+        if (!shownViaSw) {
+          try {
+            new Notification(title, {
+              body,
+              tag,
+              icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png"
+            });
+          } catch (_) {}
         }
-      } catch (_) {}
-      try {
-        new Notification(title, { body, tag });
-      } catch (_) {}
+      }
     }
 
     window.requestPhoneNotificationsNow = async () => {
       if (!("Notification" in window)) {
-        return showToast("Trình duyệt này không hỗ trợ Notification.", true);
+        return showToast("Notifications are not supported on this browser.", true);
       }
       try {
+        await initBackgroundNotifications();
         const perm = await Notification.requestPermission();
         updatePushStatusBadge();
         if (perm === "granted") {
-          await initBackgroundNotifications();
           syncTasksToBackgroundWorker();
-          await triggerSystemNotification("NotePro", "Đã bật thông báo trên điện thoại!", "notepro_enabled");
+          await triggerSystemNotification("NotePro", "Phone notifications enabled!", "notepro_enabled");
+        } else if (perm === "denied") {
+          showToast("Notifications are blocked in browser site settings.", true);
         } else {
-          showToast("Chưa được cấp quyền thông báo (hãy kiểm tra cài đặt trình duyệt).", true);
+          showToast("Notification permission was not granted.", true);
         }
       } catch (e) {
-        showToast(e?.message || "Không thể bật thông báo.", true);
+        showToast(e?.message || "Failed to enable phone notifications.", true);
       }
     };
 
     async function initBackgroundNotifications() {
       updatePushStatusBadge();
-      if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
+      if (!("serviceWorker" in navigator)) return;
       if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
       try {
-        if (Notification.permission !== "granted") return;
-
         const swCode = `
           self.addEventListener("install", () => self.skipWaiting());
           self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+          self.addEventListener("message", (event) => {
+            if (event.data && event.data.type === "SYNC_TASKS") {
+              self.__noteproTasks = event.data.tasks || [];
+            }
+          });
           self.addEventListener("notificationclick", (event) => {
             event.notification.close();
             event.waitUntil(
@@ -939,17 +1007,23 @@
 
     function startReminderLoop() {
       if (reminderTimer) clearInterval(reminderTimer);
-      reminderTimer = setInterval(async () => {
+      const checkDueTasks = async () => {
         if (!currentUser) return;
         const now = Date.now();
+        const cache = loadNotifiedCache();
+        let cacheChanged = false;
+
         for (const [taskId, t] of Object.entries(tasks)) {
           if (!canEditProject(t.projectId)) continue;
           const pct = calcTaskProgress(t);
           if (pct === 100 || t.status === "Done") continue;
+
           const leadMs = Math.max(0, Number(t.leadMinutes) || 0) * 60 * 1000;
-          const isoDue = parseDateTimeToIsoLocal(t.dueDate);
+          const isoDue = toDatetimeLocalValue(t.dueDate);
           const dueMs = isoDue ? new Date(isoDue).getTime() : null;
-          const lastNotified = Number(t.lastNotifiedAt) || 0;
+          const lastNotifiedDb = Number(t.lastNotifiedAt) || 0;
+          const lastNotifiedLocal = Number(cache[taskId]) || 0;
+          const lastNotified = Math.max(lastNotifiedDb, lastNotifiedLocal);
           const repeat = t.repeat || "none";
           const intervalMs = getRepeatIntervalMs(t);
 
@@ -960,13 +1034,24 @@
           }
 
           if (shouldNotify) {
-            await triggerSystemNotification("NotePro", `${t.title} (${repeatLabel(t)})`, `notepro_${taskId}`);
+            cache[taskId] = now;
+            cacheChanged = true;
+            await triggerSystemNotification(
+              "NotePro Reminder",
+              `${t.title} (${formatDateTimeDisplay(t.dueDate)})`,
+              `notepro_${taskId}`
+            );
             try {
               await dbUpdate(`tasks/${taskId}`, { lastNotifiedAt: now });
             } catch (_) {}
           }
         }
-      }, 30000);
+
+        if (cacheChanged) saveNotifiedCache(cache);
+      };
+
+      checkDueTasks();
+      reminderTimer = setInterval(checkDueTasks, 15000);
     }
 
     function attachRealtimeDbListeners(user) {
@@ -1060,11 +1145,11 @@
           cfmInput.value = "";
           cfmInput.focus();
           errEl.className = "text-xs text-blue-600";
-          errEl.textContent = "Nhập lại mật khẩu để xác nhận tạo tài khoản.";
+          errEl.textContent = "Re-enter password to confirm registration.";
           return;
         }
         if (pass !== cfmInput.value) {
-          errEl.textContent = "Mật khẩu xác nhận không khớp.";
+          errEl.textContent = "Passwords do not match.";
           cfmInput.focus();
           return;
         }
@@ -1076,11 +1161,11 @@
       }
 
       if (!auth || !db) {
-        errEl.textContent = "Firebase unavailable: " + (firebaseInitError || "Kiểm tra lại kết nối.");
+        errEl.textContent = "Firebase unavailable: " + (firebaseInitError || "Check your connection.");
         return;
       }
       if (!email || !pass) {
-        errEl.textContent = "Vui lòng nhập đầy đủ Email và Password (ít nhất 6 ký tự).";
+        errEl.textContent = "Please enter Email and Password (at least 6 characters).";
         return;
       }
       try {
@@ -1094,7 +1179,7 @@
           cfmInput.value = "";
         }
       } catch (e) {
-        errEl.textContent = e?.message || "Đăng nhập/đăng ký thất bại.";
+        errEl.textContent = e?.message || "Sign in / sign up failed.";
       }
     };
 
@@ -1112,13 +1197,13 @@
       }
       if (!email) {
         msgEl.className = "text-xs text-red-600";
-        msgEl.textContent = "Nhập email trước rồi bấm quên mật khẩu.";
+        msgEl.textContent = "Enter your email first, then click forgot password.";
         return;
       }
       try {
         await sendPasswordResetEmail(auth, email);
         msgEl.className = "text-xs text-emerald-700";
-        msgEl.textContent = `Đã gửi email đặt lại mật khẩu tới ${email}.`;
+        msgEl.textContent = `Password reset email sent to ${email}.`;
       } catch (e) {
         msgEl.className = "text-xs text-red-600";
         msgEl.textContent = e.message;
@@ -1163,7 +1248,7 @@
       })).filter(c => c.text);
     };
 
-    // --- 1. PROJECT (Create + Edit + Share bên trong Edit) ---
+    // --- 1. PROJECT ---
     function renderEditProjectShareSection(projId) {
       const box = document.getElementById("projectShareSection");
       if (!box) return;
@@ -1180,21 +1265,31 @@
       editingProjectId = projId;
       const isEditing = Boolean(projId && projects[projId]);
 
-      document.getElementById("projectModalTitle").textContent = isEditing ? "Edit Project" : "Add Project";
-      document.getElementById("projectSaveBtn").textContent = isEditing ? "Save Project" : "Add Project";
+      document.getElementById("projectModalTitle").textContent = isEditing ? "Project Details & Settings" : "Add Project";
+      document.getElementById("projectSaveBtn").textContent = isEditing ? "Save Changes" : "Add Project";
       document.getElementById("modalProjectName").value = isEditing ? (projects[projId].name || "") : "";
 
+      const delBtn = document.getElementById("projectDeleteBtn");
       const extras = document.getElementById("projectCreateExtras");
+
       if (isEditing) {
         extras.classList.add("hidden");
+        if (canDeleteProject(projId)) {
+          delBtn.classList.remove("hidden");
+          delBtn.onclick = () => deleteProject(projId);
+        } else {
+          delBtn.classList.add("hidden");
+        }
         document.getElementById("shareEmailInput").value = "";
         document.getElementById("shareRoleSelect").value = "view";
         renderEditProjectShareSection(projId);
       } else {
+        delBtn.classList.add("hidden");
         extras.classList.remove("hidden");
         document.getElementById("projectShareSection").classList.add("hidden");
         document.getElementById("projOptMilestoneTitle").value = "";
         document.getElementById("projOptMilestoneDue").value = "";
+        syncDatePreviewLabel("projOptMilestoneDue", "projOptMilestoneDuePreview");
         document.getElementById("projOptTaskTitle").value = "";
         document.getElementById("projOptTaskPriority").value = "Medium";
         document.getElementById("projOptTaskStatus").value = "To Do";
@@ -1203,6 +1298,7 @@
         document.getElementById("projOptTaskRepeatUnit").value = "day";
         toggleCustomRepeatInput("projOptTaskRepeat", "projOptCustomRepeatWrap");
         document.getElementById("projOptTaskDue").value = "";
+        syncDatePreviewLabel("projOptTaskDue", "projOptTaskDuePreview");
         document.getElementById("projOptChecklistList").innerHTML = "";
         addInlineChecklistRow("projOptChecklistList");
       }
@@ -1349,6 +1445,7 @@
         for (const mid of msIds) await dbRemove(`milestones/${mid}`);
         await dbRemove(`projects/${projId}`);
         if (activeProjectId === projId) activeProjectId = "ALL";
+        closeProjectModal();
         renderProjects();
         renderAll();
         showToast(`Deleted Project "${p.name}".`);
@@ -1365,7 +1462,7 @@
       list.innerHTML = members.map(([key, m]) => `
         <div class="flex items-center justify-between text-xs bg-white border rounded px-2.5 py-1.5">
           <span>${m.email} <strong class="ml-1 uppercase text-blue-600">[${m.role}]</strong></span>
-          ${m.email !== p.ownerEmail ? `<button onclick="removeMember('${projId}', '${key}')" class="text-red-600 hover:underline">Remove</button>` : `<span class="text-slate-400">Owner</span>`}
+          ${m.email !== p.ownerEmail ? `<button type="button" onclick="removeMember('${projId}', '${key}')" class="text-red-600 hover:underline">Remove</button>` : `<span class="text-slate-400">Owner</span>`}
         </div>
       `).join("");
     }
@@ -1415,6 +1512,11 @@
       renderAll();
     };
 
+    window.toggleCalendarDay = (dayKey) => {
+      expandedCalendarDays[dayKey] = !expandedCalendarDays[dayKey];
+      renderAll();
+    };
+
     window.setCalendarBucket = (bucket) => {
       calendarBucket = bucket;
       selectedCalendarDay = null;
@@ -1424,6 +1526,7 @@
     window.openCalendarForDay = (dayStr) => {
       viewMode = "calendar";
       selectedCalendarDay = dayStr;
+      expandedCalendarDays[dayStr] = true;
       renderAll();
     };
 
@@ -1445,6 +1548,7 @@
       document.getElementById("msOptTaskRepeatUnit").value = "day";
       toggleCustomRepeatInput("msOptTaskRepeat", "msOptCustomRepeatWrap");
       document.getElementById("msOptTaskDue").value = "";
+      syncDatePreviewLabel("msOptTaskDue", "msOptTaskDuePreview");
       document.getElementById("msOptChecklistList").innerHTML = "";
       addInlineChecklistRow("msOptChecklistList");
 
@@ -1452,7 +1556,8 @@
         const m = milestones[milestoneId];
         sel.value = m.projectId || editableProjIds[0];
         document.getElementById("milestoneTitle").value = m.title || "";
-        document.getElementById("milestoneDue").value = formatDateTimeDisplay(m.dueDate);
+        document.getElementById("milestoneDue").value = toDatetimeLocalValue(m.dueDate);
+        syncDatePreviewLabel("milestoneDue", "milestoneDuePreview");
         document.getElementById("milestoneDesc").value = m.description || "";
         document.getElementById("msInlineExtras").classList.add("hidden");
       } else {
@@ -1462,6 +1567,7 @@
         sel.value = defaultP;
         document.getElementById("milestoneTitle").value = "";
         document.getElementById("milestoneDue").value = "";
+        syncDatePreviewLabel("milestoneDue", "milestoneDuePreview");
         document.getElementById("milestoneDesc").value = "";
         document.getElementById("msInlineExtras").classList.remove("hidden");
       }
@@ -1476,7 +1582,7 @@
     window.saveMilestone = async () => {
       const projectId = document.getElementById("milestoneProjectId").value;
       const title = document.getElementById("milestoneTitle").value.trim();
-      const dueDate = formatDateTimeDisplay(document.getElementById("milestoneDue").value.trim());
+      const dueDate = formatDateTimeDisplay(document.getElementById("milestoneDue").value);
       const description = document.getElementById("milestoneDesc").value.trim();
       if (!title) return showToast("Please enter a Milestone title.", true);
       if (!canEditProject(projectId)) return showToast("No edit permission for this Project.", true);
@@ -1498,7 +1604,7 @@
           const optTaskRepeat = document.getElementById("msOptTaskRepeat").value;
           const optTaskRepeatValue = Math.max(1, Number(document.getElementById("msOptTaskRepeatValue").value) || 1);
           const optTaskRepeatUnit = document.getElementById("msOptTaskRepeatUnit").value || "day";
-          const optTaskDue = formatDateTimeDisplay(document.getElementById("msOptTaskDue").value.trim());
+          const optTaskDue = formatDateTimeDisplay(document.getElementById("msOptTaskDue").value);
           const optChecklist = collectInlineChecklist("msOptChecklistList");
 
           if (optTaskTitle || optChecklist.length > 0) {
@@ -1598,7 +1704,8 @@
         document.getElementById("taskRepeatValue").value = t.repeatEveryValue ?? t.repeatEveryDays ?? 3;
         document.getElementById("taskRepeatUnit").value = t.repeatEveryUnit || "day";
         toggleCustomRepeatInput("taskRepeat", "taskCustomRepeatWrap");
-        document.getElementById("taskDue").value = formatDateTimeDisplay(t.dueDate);
+        document.getElementById("taskDue").value = toDatetimeLocalValue(t.dueDate);
+        syncDatePreviewLabel("taskDue", "taskDuePreview");
         document.getElementById("taskLeadMinutes").value = t.leadMinutes ?? 0;
         document.getElementById("taskAssignee").value = t.assigneeEmail || currentUser.email;
         document.getElementById("taskUrl").value = t.url || "";
@@ -1624,6 +1731,7 @@
         document.getElementById("taskRepeatUnit").value = "day";
         toggleCustomRepeatInput("taskRepeat", "taskCustomRepeatWrap");
         document.getElementById("taskDue").value = "";
+        syncDatePreviewLabel("taskDue", "taskDuePreview");
         document.getElementById("taskLeadMinutes").value = 0;
         document.getElementById("taskAssignee").value = currentUser.email;
         document.getElementById("taskUrl").value = "";
@@ -1674,7 +1782,7 @@
           repeat,
           repeatEveryValue,
           repeatEveryUnit,
-          dueDate: formatDateTimeDisplay(document.getElementById("taskDue").value.trim()),
+          dueDate: formatDateTimeDisplay(document.getElementById("taskDue").value),
           leadMinutes: Math.max(0, Number(document.getElementById("taskLeadMinutes").value) || 0),
           assigneeEmail: document.getElementById("taskAssignee").value.trim().toLowerCase() || currentUser.email,
           url: document.getElementById("taskUrl").value.trim(),
@@ -1764,7 +1872,7 @@
       const list = document.getElementById("projectList");
       const accessibleIds = Object.keys(projects).filter(canAccessProject);
       list.innerHTML = `
-        <button onclick="selectProject('ALL')" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm font-medium shrink-0 md:w-full text-left ${activeProjectId === 'ALL' ? 'bg-blue-600 text-white' : 'bg-white md:bg-transparent border md:border-0 hover:bg-slate-200 text-slate-700'}">
+        <button type="button" onclick="selectProject('ALL')" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm font-medium shrink-0 md:w-full text-left ${activeProjectId === 'ALL' ? 'bg-blue-600 text-white' : 'bg-white md:bg-transparent border md:border-0 hover:bg-slate-200 text-slate-700'}">
           All Projects
         </button>
       `;
@@ -1778,11 +1886,10 @@
         row.className = `px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm shrink-0 md:shrink ${isActive ? 'bg-blue-600 text-white' : 'bg-white md:bg-transparent border md:border-0 hover:bg-slate-200 text-slate-800'}`;
         row.innerHTML = `
           <div class="flex items-center justify-between gap-1.5">
-            <button onclick="selectProject('${id}')" class="truncate text-left flex-1 font-medium max-w-[120px] sm:max-w-none">
+            <button type="button" onclick="selectProject('${id}')" class="truncate text-left flex-1 font-medium max-w-[130px] sm:max-w-none">
               ${p.name} <span class="hidden sm:inline text-xs opacity-75">(${role})</span>
             </button>
-            ${canEdit ? `<button onclick="openProjectModal('${id}')" class="text-[11px] sm:text-xs underline opacity-90 shrink-0">Edit</button>` : ""}
-            ${canDeleteProject(id) ? `<button onclick="deleteProject('${id}')" title="Delete Project" class="text-[11px] sm:text-xs font-medium shrink-0 px-1.5 py-0.5 rounded ${isActive ? 'bg-red-500/30 text-white hover:bg-red-500/50' : 'text-red-600 hover:bg-red-100'}">Del</button>` : ""}
+            ${canEdit ? `<button type="button" onclick="openProjectModal('${id}')" class="text-[11px] sm:text-xs underline font-medium shrink-0">Details</button>` : ""}
           </div>
         `;
         list.appendChild(row);
@@ -1791,8 +1898,14 @@
 
     function extractDayStr(rawDue) {
       if (!rawDue) return "";
-      const iso = parseDateTimeToIsoLocal(rawDue);
+      const iso = toDatetimeLocalValue(rawDue);
       return iso ? iso.slice(0, 10) : "";
+    }
+
+    function formatDayDisplayDmy(dayStr) {
+      if (!dayStr || dayStr === "No due date") return "No due date";
+      const m = dayStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return m ? `${m[3]}/${m[2]}/${m[1]}` : dayStr;
     }
 
     function getLocalTodayStr() {
@@ -1833,7 +1946,7 @@
         return `
           <div onclick="selectProject('${id}')" class="cursor-pointer bg-slate-50 hover:bg-blue-50/60 border border-slate-200 rounded-xl p-2.5 sm:p-3 space-y-1.5 transition-colors">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold text-xs sm:text-sm text-slate-800 truncate">${p.name}</span>
+              <button type="button" onclick="event.stopPropagation(); openProjectModal('${id}');" class="font-semibold text-xs sm:text-sm text-slate-800 underline truncate text-left">${p.name}</button>
               <span class="text-xs sm:text-sm font-bold text-blue-700 shrink-0">${pct}%</span>
             </div>
             <div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
@@ -1847,7 +1960,7 @@
               <div class="flex flex-wrap gap-1 pt-1 border-t border-slate-200/70" onclick="event.stopPropagation()">
                 ${scheduledDays.slice(0, 4).map(d => `
                   <button type="button" onclick="openCalendarForDay('${d}')" class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100/80 hover:bg-blue-200 text-blue-800 font-medium">
-                    📅 ${d}
+                    📅 ${formatDayDisplayDmy(d)}
                   </button>
                 `).join("")}
               </div>
@@ -1885,7 +1998,6 @@
         .map(([id, t]) => ({ id, ...t, progress: calcTaskProgress(t) }));
     }
 
-    // Chỉ hiển thị những thông tin có dữ liệu trên thẻ Task
     function renderTaskCard(t) {
       const m = milestones[t.milestoneId];
       const p = projects[t.projectId];
@@ -1936,7 +2048,7 @@
             <div class="space-y-1 pt-1.5 border-t" style="border-color:${statusCol.border}">
               <div class="flex items-center justify-between text-[10px] sm:text-[11px] font-semibold">
                 <span>Checklist (${checklistItems.filter(i => i.done).length}/${checklistItems.length})</span>
-                ${editable ? `<button onclick="openTaskModal('${t.id}')" class="underline">Edit Checklist</button>` : ""}
+                ${editable ? `<button type="button" onclick="openTaskModal('${t.id}')" class="underline">Edit Checklist</button>` : ""}
               </div>
               ${checklistItems.map((item, idx) => `
                 <label class="flex items-center gap-2 text-xs cursor-pointer bg-white/85 px-2 py-1 rounded border" style="border-color:${statusCol.border}">
@@ -1958,9 +2070,9 @@
             ${t.url ? `<a href="${t.url}" target="_blank" rel="noopener noreferrer" class="text-xs underline font-medium">Open link</a>` : "<span></span>"}
             ${editable ? `
               <div class="flex items-center gap-2.5">
-                <button onclick="openTaskModal('${t.id}')" class="text-xs font-medium hover:underline">Edit</button>
-                <button onclick="markTaskDone('${t.id}')" class="px-2 py-0.5 rounded bg-emerald-700 text-white text-xs font-medium hover:bg-emerald-800">Done</button>
-                <button onclick="deleteTask('${t.id}')" class="text-xs text-red-700 font-medium hover:underline">Del</button>
+                <button type="button" onclick="openTaskModal('${t.id}')" class="text-xs font-medium hover:underline">Edit</button>
+                <button type="button" onclick="markTaskDone('${t.id}')" class="px-2 py-0.5 rounded bg-emerald-700 text-white text-xs font-medium hover:bg-emerald-800">Done</button>
+                <button type="button" onclick="deleteTask('${t.id}')" class="text-xs text-red-700 font-medium hover:underline">Del</button>
               </div>
             ` : `<span class="text-[11px] opacity-70">View only</span>`}
           </div>
@@ -1968,6 +2080,7 @@
       `;
     }
 
+    // Calendar thu gọn theo ngày và có Open / Collapse giống Kanban
     function renderCalendarView(dashboardHtml, visibleTasks) {
       const todayStr = getLocalTodayStr();
       const grouped = {};
@@ -2006,42 +2119,49 @@
         const badgeStyle = bucket === "past"
           ? "bg-slate-200 text-slate-700"
           : (bucket === "today" ? "bg-emerald-100 text-emerald-800" : "bg-blue-100 text-blue-800");
+        const isOpen = Boolean(expandedCalendarDays[day]);
 
         return `
-          <div class="bg-white border rounded-xl p-2.5 sm:p-3 space-y-2">
-            <div class="flex items-center justify-between gap-2 border-b pb-1.5">
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-xs sm:text-sm text-slate-900">${day}</span>
-                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${badgeStyle}">${badgeLabel}</span>
+          <div class="bg-white border rounded-xl p-2.5 sm:p-3">
+            <button type="button" onclick="toggleCalendarDay('${day}')" class="w-full flex items-center justify-between gap-2 text-left">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-bold text-slate-500">${isOpen ? "▾" : "▸"}</span>
+                <span class="font-bold text-xs sm:text-sm text-slate-900 truncate">${formatDayDisplayDmy(day)}</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${badgeStyle}">${badgeLabel}</span>
               </div>
-              <span class="text-[11px] text-slate-500 font-medium">${grouped[day].length} task(s)</span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${grouped[day].map(t => {
-              const p = projects[t.projectId];
-              const m = milestones[t.milestoneId];
-              const editable = canEditProject(t.projectId);
-              const statusCol = getTaskStatusColorObj(t.status || "To Do");
-              const formattedDue = formatDateTimeDisplay(t.dueDate);
-              const timeStr = formattedDue ? formattedDue.split(" ")[0] : "";
-              return `
-                <div class="border rounded-lg p-2 flex items-center justify-between gap-2 text-xs"
-                     style="background-color:${statusCol.bg};border-color:${statusCol.border};color:${statusCol.text}">
-                  <div class="min-w-0 flex-1 space-y-0.5">
-                    <div class="flex items-center gap-1 text-[10px] opacity-85 leading-tight">
-                      ${timeStr ? `<span class="font-bold">${timeStr}</span>` : ""}
-                      ${repeatLabel(t) !== "Once" ? `<span class="font-medium">${repeatLabel(t)}</span>` : ""}
-                      ${p?.name ? `<span>·</span><span class="truncate">${p.name}</span>` : ""}
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="bg-slate-100 border px-2 py-0.5 rounded-full text-[11px] font-semibold text-slate-700">${grouped[day].length}</span>
+                <span class="text-[11px] text-blue-600 underline font-medium">${isOpen ? "Collapse" : "Open"}</span>
+              </div>
+            </button>
+            ${isOpen ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-2.5 mt-2 border-t">${grouped[day].map(t => {
+                const p = projects[t.projectId];
+                const m = milestones[t.milestoneId];
+                const editable = canEditProject(t.projectId);
+                const statusCol = getTaskStatusColorObj(t.status || "To Do");
+                const formattedDue = formatDateTimeDisplay(t.dueDate);
+                const timeStr = formattedDue ? formattedDue.split(" ")[0] : "";
+                return `
+                  <div class="border rounded-lg p-2 flex items-center justify-between gap-2 text-xs"
+                       style="background-color:${statusCol.bg};border-color:${statusCol.border};color:${statusCol.text}">
+                    <div class="min-w-0 flex-1 space-y-0.5">
+                      <div class="flex items-center gap-1 text-[10px] opacity-85 leading-tight">
+                        ${timeStr ? `<span class="font-bold">${timeStr}</span>` : ""}
+                        ${repeatLabel(t) !== "Once" ? `<span class="font-medium">${repeatLabel(t)}</span>` : ""}
+                        ${p?.name ? `<span>·</span><span class="truncate">${p.name}</span>` : ""}
+                      </div>
+                      <div class="font-semibold text-xs truncate leading-snug">${t.title}</div>
+                      ${m?.title ? `<div class="text-[10px] opacity-75 truncate">Milestone: ${m.title}</div>` : ""}
                     </div>
-                    <div class="font-semibold text-xs truncate leading-snug">${t.title}</div>
-                    ${m?.title ? `<div class="text-[10px] opacity-75 truncate">Milestone: ${m.title}</div>` : ""}
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="text-[10px] font-bold">${t.progress}%</span>
+                      ${editable ? `<button type="button" onclick="openTaskModal('${t.id}')" class="text-[10px] underline font-medium">Edit</button>` : ""}
+                    </div>
                   </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="text-[10px] font-bold">${t.progress}%</span>
-                    ${editable ? `<button onclick="openTaskModal('${t.id}')" class="text-[10px] underline font-medium">Edit</button>` : ""}
-                  </div>
-                </div>
-              `;
-            }).join("")}</div>
+                `;
+              }).join("")}</div>
+            ` : ""}
           </div>
         `;
       }).join("") : `<div class="bg-white border rounded-xl p-5 text-center text-xs sm:text-sm text-slate-500">No tasks in this calendar section.</div>`;
@@ -2057,11 +2177,11 @@
           </div>
           ${selectedCalendarDay ? `
             <button type="button" onclick="selectedCalendarDay = null; renderAll();" class="text-xs text-blue-600 font-semibold hover:underline">
-              Showing ${selectedCalendarDay} · Show all
+              Showing ${formatDayDisplayDmy(selectedCalendarDay)} · Show all
             </button>
-          ` : `<span class="text-[11px] text-slate-400">Today: ${todayStr}</span>`}
+          ` : `<span class="text-[11px] text-slate-400">Today: ${formatDayDisplayDmy(todayStr)}</span>`}
         </div>
-        <div class="space-y-2.5">${daysHtml}</div>
+        <div class="space-y-2">${daysHtml}</div>
       `;
     }
 
@@ -2085,7 +2205,7 @@
             ${dashboardHtml}
             <div class="bg-white border rounded-xl p-5 text-center space-y-2">
               <p class="text-xs sm:text-sm text-slate-600">No <strong>Milestones</strong> yet.</p>
-              <button onclick="openMilestoneModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">+ Milestone</button>
+              <button type="button" onclick="openMilestoneModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">+ Milestone</button>
             </div>
           `;
           return;
@@ -2120,10 +2240,10 @@
                     <div class="text-[10px] sm:text-[11px] opacity-75">${mTasks.length} Tasks</div>
                   </div>
                   ${editable ? `
-                    <button onclick="openTaskModal(null, '${m.id}')" class="px-2 py-1 text-[11px] sm:text-xs rounded-lg font-medium border shadow-2xs"
+                    <button type="button" onclick="openTaskModal(null, '${m.id}')" class="px-2 py-1 text-[11px] sm:text-xs rounded-lg font-medium border shadow-2xs"
                             style="background-color:${taskBtnColor.bg};color:${taskBtnColor.text};border-color:${taskBtnColor.border}">+ Task</button>
-                    <button onclick="openMilestoneModal('${m.id}')" class="text-[11px] sm:text-xs font-medium hover:underline">Edit</button>
-                    <button onclick="deleteMilestone('${m.id}')" class="text-[11px] sm:text-xs text-red-700 font-medium hover:underline">Del</button>
+                    <button type="button" onclick="openMilestoneModal('${m.id}')" class="text-[11px] sm:text-xs font-medium hover:underline">Edit</button>
+                    <button type="button" onclick="deleteMilestone('${m.id}')" class="text-[11px] sm:text-xs text-red-700 font-medium hover:underline">Del</button>
                   ` : ""}
                 </div>
               </div>
@@ -2174,6 +2294,7 @@
       }
     }
 
+    initBackgroundNotifications();
     if (initFirebaseRuntime(DEFAULT_FIREBASE_CONFIG)) {
       attachAuthListener();
     }
@@ -2204,8 +2325,8 @@
       </div>
       <p id="authMessage" class="text-xs text-red-600"></p>
       <div class="flex gap-2">
-        <button onclick="handleAuth('login')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-xs sm:text-sm font-medium">Sign In</button>
-        <button onclick="handleAuth('register')" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 py-2 rounded-lg text-xs sm:text-sm font-medium">Sign Up</button>
+        <button type="button" onclick="handleAuth('login')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-xs sm:text-sm font-medium">Sign In</button>
+        <button type="button" onclick="handleAuth('register')" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 py-2 rounded-lg text-xs sm:text-sm font-medium">Sign Up</button>
       </div>
       <div class="text-center pt-0.5">
         <button type="button" onclick="handleForgotPassword()" class="text-xs text-blue-600 hover:underline">Forgot password? Send reset email</button>
@@ -2222,27 +2343,27 @@
         <span id="syncStatusBadge" class="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 shrink-0">Local Only</span>
       </div>
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 w-full sm:w-auto justify-end">
-        <button onclick="setViewMode('list')" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">List</button>
-        <button onclick="setViewMode('kanban')" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">Kanban</button>
-        <button onclick="setViewMode('calendar')" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">Calendar</button>
+        <button type="button" onclick="setViewMode('list')" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">List</button>
+        <button type="button" onclick="setViewMode('kanban')" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">Kanban</button>
+        <button type="button" onclick="setViewMode('calendar')" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">Calendar</button>
 
         <div class="inline-flex items-center gap-0.5 sm:gap-1">
-          <button id="topBtnAddProject" onclick="openProjectModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Project</button>
+          <button id="topBtnAddProject" type="button" onclick="openProjectModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Project</button>
           <span id="pickerAddProject"></span>
         </div>
 
         <div class="inline-flex items-center gap-0.5 sm:gap-1">
-          <button id="topBtnAddMilestone" onclick="openMilestoneModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Milestone</button>
+          <button id="topBtnAddMilestone" type="button" onclick="openMilestoneModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Milestone</button>
           <span id="pickerAddMilestone"></span>
         </div>
 
         <div class="inline-flex items-center gap-0.5 sm:gap-1">
-          <button id="topBtnAddTask" onclick="openTaskModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Task</button>
+          <button id="topBtnAddTask" type="button" onclick="openTaskModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border font-medium transition-colors">+ Task</button>
           <span id="pickerAddTask"></span>
         </div>
 
-        <button onclick="openSettingsModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-800 font-medium">Settings</button>
-        <button onclick="handleLogout()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800">Out</button>
+        <button type="button" onclick="openSettingsModal()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-800 font-medium">Settings</button>
+        <button type="button" onclick="handleLogout()" class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800">Out</button>
       </div>
     </header>
 
@@ -2255,7 +2376,7 @@
         <div class="font-semibold text-xs sm:text-sm text-slate-800">Projects</div>
         <div class="flex gap-1.5">
           <input id="newProjectName" type="text" placeholder="New project..." class="flex-1 min-w-0 bg-white border rounded-lg px-2.5 py-1 text-xs sm:text-sm" />
-          <button onclick="createProjectFromSidebar()" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 sm:px-3 py-1 rounded-lg text-xs font-medium shrink-0">Add</button>
+          <button type="button" onclick="createProjectFromSidebar()" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 sm:px-3 py-1 rounded-lg text-xs font-medium shrink-0">Add</button>
         </div>
         <div id="projectList" class="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible pb-1 md:pb-0"></div>
       </aside>
@@ -2266,21 +2387,21 @@
     </div>
   </div>
 
-  <!-- SETTINGS MODAL -->
+  <!-- SETTINGS MODAL (100% English) -->
   <div id="settingsModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
     <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 space-y-3.5 max-h-[90vh] overflow-y-auto shadow-lg">
       <div class="flex items-center justify-between border-b pb-2">
         <h3 class="font-bold text-sm sm:text-base">NotePro Settings</h3>
-        <button onclick="closeSettingsModal()" class="text-xs text-slate-500 hover:text-slate-800">✕</button>
+        <button type="button" onclick="closeSettingsModal()" class="text-xs text-slate-500 hover:text-slate-800">✕</button>
       </div>
 
       <div class="space-y-2 bg-blue-50/70 p-3 rounded-xl border border-blue-200">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-blue-900">Phone & Home Screen Notifications</span>
-          <span id="pushPermissionStatus" class="hidden"></span>
+          <span id="pushPermissionStatus" class="text-[11px] font-semibold text-slate-500">Off</span>
         </div>
         <p class="text-[11px] text-slate-600">
-          Pin to Home Screen: mở menu trình duyệt (<strong>⋮</strong> hoặc <strong>Share</strong>) → chọn <strong>Add to Home screen</strong>, rồi bật thông báo bên dưới.
+          Pin to Home Screen: open browser menu (<strong>⋮</strong> or <strong>Share</strong>) → tap <strong>Add to Home screen</strong>, then enable notifications below.
         </p>
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick="requestPhoneNotificationsNow()" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">
@@ -2316,7 +2437,7 @@
     </div>
   </div>
 
-  <!-- PROJECT MODAL (Add + Edit + Share bên trong Edit) -->
+  <!-- PROJECT MODAL (Add + Edit + Share + Delete inside Details) -->
   <div id="projectModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
     <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 space-y-2.5 max-h-[90vh] overflow-y-auto shadow-lg">
       <h2 id="projectModalTitle" class="font-bold text-sm sm:text-base">Add Project</h2>
@@ -2342,7 +2463,10 @@
         <div class="text-[11px] sm:text-xs font-semibold text-purple-800">Optional: Add Milestone</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
           <input id="projOptMilestoneTitle" type="text" placeholder="Milestone title" class="w-full min-w-0 border rounded-lg px-2 py-1 text-xs bg-white" />
-          <input id="projOptMilestoneDue" type="text" placeholder="hh:mm dd/mm/yyyy" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs bg-white" />
+          <div class="min-w-0">
+            <input id="projOptMilestoneDue" type="datetime-local" onchange="syncDatePreviewLabel('projOptMilestoneDue', 'projOptMilestoneDuePreview')" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs bg-white" />
+            <div id="projOptMilestoneDuePreview" class="text-[10px] text-slate-500 mt-0.5">Format: hh:mm dd/mm/yyyy</div>
+          </div>
         </div>
 
         <div class="border-t pt-2 space-y-1.5">
@@ -2367,7 +2491,10 @@
               <option value="yearly">Yearly</option>
               <option value="custom_every">Every...</option>
             </select>
-            <input id="projOptTaskDue" type="text" placeholder="hh:mm dd/mm/yyyy" class="w-full max-w-full border rounded-lg px-1.5 py-1 text-xs bg-white" />
+            <div class="min-w-0">
+              <input id="projOptTaskDue" type="datetime-local" onchange="syncDatePreviewLabel('projOptTaskDue', 'projOptTaskDuePreview')" class="w-full max-w-full border rounded-lg px-1.5 py-1 text-xs bg-white" />
+              <div id="projOptTaskDuePreview" class="text-[10px] text-slate-500 mt-0.5">hh:mm dd/mm/yyyy</div>
+            </div>
           </div>
           <div id="projOptCustomRepeatWrap" class="hidden flex items-center gap-1.5 text-xs">
             <span class="text-slate-600 font-medium">Every</span>
@@ -2391,9 +2518,12 @@
         </div>
       </div>
 
-      <div class="flex justify-end gap-2 pt-2.5 border-t">
-        <button type="button" onclick="closeProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
-        <button id="projectSaveBtn" type="button" onclick="saveProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Project</button>
+      <div class="flex items-center justify-between gap-2 pt-2.5 border-t">
+        <button id="projectDeleteBtn" type="button" class="hidden px-3 py-1.5 text-xs rounded-lg border border-red-200 text-red-700 hover:bg-red-50 font-medium">Delete Project</button>
+        <div class="flex justify-end gap-2 ml-auto">
+          <button type="button" onclick="closeProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
+          <button id="projectSaveBtn" type="button" onclick="saveProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Project</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2411,8 +2541,9 @@
         <input id="milestoneTitle" type="text" placeholder="Milestone title" class="w-full min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5" />
       </div>
       <div>
-        <label class="text-[11px] sm:text-xs text-slate-500">Target Date (hh:mm dd/mm/yyyy)</label>
-        <input id="milestoneDue" type="text" placeholder="hh:mm dd/mm/yyyy" class="w-full max-w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5" />
+        <label class="text-[11px] sm:text-xs text-slate-500">Target Date</label>
+        <input id="milestoneDue" type="datetime-local" onchange="syncDatePreviewLabel('milestoneDue', 'milestoneDuePreview')" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs sm:text-sm mt-0.5 bg-white" />
+        <div id="milestoneDuePreview" class="text-[10px] text-slate-500 mt-0.5">Format: hh:mm dd/mm/yyyy</div>
       </div>
       <div>
         <label class="text-[11px] sm:text-xs text-slate-500">Description</label>
@@ -2441,7 +2572,10 @@
             <option value="yearly">Yearly</option>
             <option value="custom_every">Every...</option>
           </select>
-          <input id="msOptTaskDue" type="text" placeholder="hh:mm dd/mm/yyyy" class="w-full max-w-full border rounded-lg px-1.5 py-1 text-xs bg-white" />
+          <div class="min-w-0">
+            <input id="msOptTaskDue" type="datetime-local" onchange="syncDatePreviewLabel('msOptTaskDue', 'msOptTaskDuePreview')" class="w-full max-w-full border rounded-lg px-1.5 py-1 text-xs bg-white" />
+            <div id="msOptTaskDuePreview" class="text-[10px] text-slate-500 mt-0.5">hh:mm dd/mm/yyyy</div>
+          </div>
         </div>
         <div id="msOptCustomRepeatWrap" class="hidden flex items-center gap-1.5 text-xs">
           <span class="text-slate-600 font-medium">Every</span>
@@ -2535,8 +2669,9 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
         <div class="min-w-0">
-          <label class="text-[10px] sm:text-xs text-slate-500">Due Date (hh:mm dd/mm/yyyy)</label>
-          <input id="taskDue" type="text" placeholder="hh:mm dd/mm/yyyy" class="w-full max-w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5 bg-white" />
+          <label class="text-[10px] sm:text-xs text-slate-500">Due Date</label>
+          <input id="taskDue" type="datetime-local" onchange="syncDatePreviewLabel('taskDue', 'taskDuePreview')" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs sm:text-sm mt-0.5 bg-white" />
+          <div id="taskDuePreview" class="text-[10px] text-slate-500 mt-0.5">Format: hh:mm dd/mm/yyyy</div>
         </div>
         <div class="min-w-0">
           <label class="text-[10px] sm:text-xs text-slate-500">Reminder (min before)</label>
