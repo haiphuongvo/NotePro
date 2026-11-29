@@ -1,10 +1,12 @@
 <!DOCTYPE html>
-<html lang="vi" class="dark">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lời nhắc & Dự án — iOS Workspace</title>
+  <meta name="theme-color" content="#0A84FF" />
+  <title>NotePro — Reminders &amp; Projects</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -87,7 +89,6 @@
       transition: background-color 0.22s ease, color 0.22s ease;
     }
 
-    /* iOS Switch Toggle */
     .ios-switch {
       position: relative;
       display: inline-block;
@@ -127,7 +128,6 @@
       transform: translateX(20px);
     }
 
-    /* Custom subtle scrollbar */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -155,12 +155,12 @@
     }
 
     .repeat-popover {
-      background: rgba(44, 44, 46, 0.94);
+      background: rgba(44, 44, 46, 0.96);
       backdrop-filter: saturate(180%) blur(24px);
       -webkit-backdrop-filter: saturate(180%) blur(24px);
     }
     html:not(.dark) .repeat-popover {
-      background: rgba(255, 255, 255, 0.96);
+      background: rgba(255, 255, 255, 0.98);
     }
 
     .task-checkbox {
@@ -173,131 +173,94 @@
 </head>
 <body class="min-h-screen selection:bg-ios-blue/30 selection:text-ios-textPrimary">
 
-  <!-- Toast / Message Banner (replaces alert/confirm) -->
+  <!-- Toast Banner -->
   <div id="toast-container" class="fixed top-4 right-4 z-[120] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-  <!-- Reusable Theme Mode Switcher Helper Markup -->
+  <!-- Reusable Theme Mode Switcher -->
   <template id="theme-mode-switcher-template">
     <div class="theme-mode-group inline-flex items-center p-1 rounded-xl bg-ios-card border border-ios-separator">
       <button type="button" data-theme-mode="system" class="theme-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition">
-        Hệ thống
+        System
       </button>
       <button type="button" data-theme-mode="light" class="theme-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition">
-        Sáng
+        Light
       </button>
       <button type="button" data-theme-mode="dark" class="theme-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition">
-        Tối
+        Dark
       </button>
     </div>
   </template>
 
-  <!-- AUTHENTICATION VIEW -->
-  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-ios-bg">
-    <div class="w-full max-w-md bg-ios-elevated border border-ios-separator rounded-iosLg p-6 sm:p-8 shadow-2xl">
-      <div class="flex items-center justify-between gap-2 mb-6">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-11 h-11 rounded-2xl bg-ios-blue flex items-center justify-center shadow-lg shadow-ios-blue/25 shrink-0">
-            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-            </svg>
-          </div>
-          <div class="min-w-0">
-            <h1 class="text-xl font-bold tracking-tight text-ios-textPrimary truncate">Lời nhắc iOS</h1>
-            <p class="text-xs text-ios-textSecondary truncate">Dashboard • Project • Task &amp; Subtask</p>
-          </div>
+  <!-- MINIMAL NOTEPRO AUTHENTICATION VIEW -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#F2F2F7] text-[#111827]">
+    <div class="w-full max-w-[390px] bg-white rounded-[32px] px-7 py-8 shadow-[0_20px_50px_rgba(0,0,0,0.08)] border border-black/5">
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-[#0A84FF] flex items-center justify-center shadow-lg shadow-[#0A84FF]/30 mb-3">
+          <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
         </div>
-        <div id="auth-theme-slot" class="shrink-0"></div>
-      </div>
-
-      <div class="mb-5">
-        <h2 class="text-2xl font-bold tracking-tight text-ios-textPrimary mb-1.5">Đăng nhập bằng Email</h2>
-        <p class="text-sm text-ios-textSecondary leading-relaxed">
-          Đồng bộ Project, công việc và nhiệm vụ phụ theo từng tài khoản email của bạn.
-        </p>
+        <h1 class="text-2xl font-bold tracking-tight text-[#111827]">NotePro</h1>
       </div>
 
       <form id="email-auth-form" class="space-y-4">
         <div>
-          <label for="auth-email" class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider mb-1.5">
-            Địa chỉ Email
+          <label for="auth-email" class="block text-[13px] font-medium text-[#6B7280] mb-1.5">
+            Email
           </label>
           <input
             id="auth-email"
             type="email"
             required
-            placeholder="ban@example.com"
-            class="w-full bg-ios-card text-ios-textPrimary placeholder-ios-textTertiary rounded-ios px-4 py-3 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue transition"
+            placeholder="email@example.com"
+            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
           />
         </div>
 
         <div>
-          <label for="auth-password" class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider mb-1.5">
-            Mật khẩu
+          <label for="auth-password" class="block text-[13px] font-medium text-[#6B7280] mb-1.5">
+            Password
           </label>
           <input
             id="auth-password"
             type="password"
             required
-            minlength="4"
+            minlength="6"
             placeholder="••••••••"
-            class="w-full bg-ios-card text-ios-textPrimary placeholder-ios-textTertiary rounded-ios px-4 py-3 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue transition"
+            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
           />
         </div>
 
-        <div class="flex items-center justify-between text-xs text-ios-textSecondary pt-1">
-          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input id="auth-register-mode" type="checkbox" class="rounded bg-ios-card border-ios-separator text-ios-blue focus:ring-0" />
-            <span>Tạo tài khoản mới nếu chưa có</span>
+        <div id="auth-confirm-password-wrap" class="hidden">
+          <label for="auth-confirm-password" class="block text-[13px] font-medium text-[#6B7280] mb-1.5">
+            Confirm Password
           </label>
-          <span id="cloud-mode-badge" class="font-medium text-ios-blue">Email Cloud</span>
+          <input
+            id="auth-confirm-password"
+            type="password"
+            minlength="6"
+            placeholder="••••••••"
+            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
+          />
         </div>
 
         <button
+          id="auth-submit-btn"
           type="submit"
-          class="w-full py-3.5 rounded-ios bg-ios-blue hover:bg-blue-500 active:scale-[0.99] text-white font-semibold text-sm transition shadow-lg shadow-ios-blue/25"
+          class="w-full mt-2 py-3.5 rounded-2xl bg-[#0A84FF] hover:bg-[#0077ED] active:scale-[0.99] text-white font-semibold text-[15px] transition shadow-md shadow-[#0A84FF]/25"
         >
-          Tiếp tục với Email
+          Sign In
         </button>
       </form>
 
-      <div class="mt-4 pt-4 border-t border-ios-separator flex flex-col gap-2.5">
+      <div class="mt-5 text-center">
         <button
           type="button"
-          id="demo-quick-login-btn"
-          class="w-full py-2.5 px-4 rounded-ios bg-ios-card hover:bg-ios-cardHover text-sm font-medium text-ios-textPrimary transition flex items-center justify-center gap-2"
+          id="toggle-auth-mode-btn"
+          class="text-[14px] font-medium text-[#0A84FF] hover:underline transition"
         >
-          <span>Dùng nhanh tài khoản mẫu</span>
-          <span class="text-xs text-ios-textSecondary">(minh.anh@iosmail.vn)</span>
+          Create new account
         </button>
-
-        <button
-          type="button"
-          id="toggle-firebase-config-btn"
-          class="text-xs text-ios-textSecondary hover:text-ios-textPrimary transition text-center py-1"
-        >
-          Cấu hình Firebase Auth &amp; Firestore riêng (tùy chọn)
-        </button>
-      </div>
-
-      <!-- Optional Firebase Config Drawer -->
-      <div id="firebase-config-panel" class="hidden mt-4 p-4 rounded-ios bg-ios-card border border-ios-separator space-y-3">
-        <p class="text-xs text-ios-textSecondary leading-relaxed">
-          Dán JSON <code class="text-ios-blue">firebaseConfig</code> để kết nối trực tiếp Firebase Authentication &amp; Firestore. Nếu bỏ trống, ứng dụng tự động dùng không gian đám mây theo từng email.
-        </p>
-        <textarea
-          id="firebase-config-input"
-          rows="4"
-          placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'
-          class="w-full bg-ios-elevated text-xs text-ios-textPrimary rounded-xl p-3 border border-ios-separator focus:outline-none focus:border-ios-blue font-mono"
-        ></textarea>
-        <div class="flex justify-end gap-2">
-          <button type="button" id="clear-firebase-config-btn" class="px-3 py-1.5 rounded-lg text-xs text-ios-textSecondary hover:text-ios-textPrimary bg-ios-elevated border border-ios-separator">
-            Xóa cấu hình
-          </button>
-          <button type="button" id="save-firebase-config-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-ios-blue hover:bg-blue-500">
-            Lưu &amp; Kết nối
-          </button>
-        </div>
       </div>
     </div>
   </div>
@@ -307,7 +270,7 @@
 
     <!-- Mobile Top Header -->
     <header class="lg:hidden sticky top-0 z-30 glass-header border-b border-ios-separator px-4 py-3 flex items-center justify-between">
-      <button id="mobile-menu-btn" class="p-2 -ml-2 rounded-xl text-ios-blue hover:bg-ios-card active:scale-95 transition" aria-label="Mở menu">
+      <button id="mobile-menu-btn" class="p-2 -ml-2 rounded-xl text-ios-blue hover:bg-ios-card active:scale-95 transition" aria-label="Open menu">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
         </svg>
@@ -316,19 +279,27 @@
         <div id="mobile-header-title" class="text-base font-semibold tracking-tight text-ios-textPrimary truncate">Dashboard</div>
         <div id="mobile-user-email" class="text-[11px] text-ios-textSecondary truncate max-w-[180px]"></div>
       </div>
-      <button id="mobile-quick-add-btn" class="p-2 -mr-2 rounded-xl text-ios-blue hover:bg-ios-card active:scale-95 transition" aria-label="Thêm lời nhắc">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-        </svg>
-      </button>
+      <div class="flex items-center gap-1 -mr-2">
+        <button id="mobile-settings-btn" class="p-2 rounded-xl text-ios-textSecondary hover:text-ios-textPrimary hover:bg-ios-card active:scale-95 transition" aria-label="Settings">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+        <button id="mobile-quick-add-btn" class="p-2 rounded-xl text-ios-blue hover:bg-ios-card active:scale-95 transition" aria-label="New reminder">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+      </div>
     </header>
 
     <!-- Sidebar Overlay for Mobile -->
     <div id="sidebar-backdrop" class="fixed inset-0 bg-black/55 z-40 hidden lg:hidden"></div>
 
-    <!-- LEFT SIDEBAR (iOS Reminders Style) -->
+    <!-- LEFT SIDEBAR -->
     <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 lg:z-20 h-screen w-[86vw] max-w-[330px] lg:w-80 bg-ios-elevated border-r border-ios-separator flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0">
-      <!-- Sidebar Top User, Theme & Search -->
+      <!-- Sidebar Top User & Gear + Sign Out -->
       <div class="p-4 space-y-3 border-b border-ios-separator">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
@@ -336,24 +307,32 @@
               <span class="w-2 h-2 rounded-full bg-ios-green shrink-0"></span>
               <span id="sidebar-user-email" class="text-xs font-semibold text-ios-textPrimary truncate">user@example.com</span>
             </div>
-            <p id="sidebar-sync-status" class="text-[11px] text-ios-textSecondary mt-0.5">Đã đồng bộ đám mây</p>
+            <p id="sidebar-sync-status" class="text-[11px] text-ios-textSecondary mt-0.5">Synced with Firebase</p>
           </div>
-          <button
-            id="logout-btn"
-            title="Đăng xuất"
-            class="px-2.5 py-1.5 rounded-lg bg-ios-card hover:bg-ios-red/15 hover:text-ios-red text-xs font-medium text-ios-textSecondary transition shrink-0"
-          >
-            Đăng xuất
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              id="sidebar-settings-gear-btn"
+              title="Settings"
+              aria-label="Settings"
+              class="p-1.5 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-textSecondary hover:text-ios-textPrimary transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="logout-btn"
+              class="px-2.5 py-1.5 rounded-lg bg-ios-card hover:bg-ios-red/15 hover:text-ios-red text-xs font-medium text-ios-textSecondary transition"
+            >
+              Sign Out
+            </button>
+          </div>
         </div>
 
-        <!-- Theme Mode Selector (Hệ thống / Sáng / Tối) -->
-        <div class="flex items-center justify-between gap-2 pt-0.5">
-          <span class="text-[11px] font-medium text-ios-textSecondary">Giao diện</span>
-          <div id="sidebar-theme-slot"></div>
-        </div>
-
-        <!-- iOS Search Input -->
+        <!-- Search Input -->
         <div class="relative">
           <svg class="w-4 h-4 text-ios-textSecondary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
@@ -361,7 +340,7 @@
           <input
             id="global-search-input"
             type="search"
-            placeholder="Tìm kiếm task, thẻ, ghi chú..."
+            placeholder="Search tasks, tags, notes..."
             class="w-full bg-ios-card text-sm text-ios-textPrimary placeholder-ios-textSecondary rounded-xl pl-9 pr-3 py-2 border border-transparent focus:border-ios-blue/60 focus:outline-none transition"
           />
         </div>
@@ -369,10 +348,10 @@
 
       <!-- Scrollable Navigation & Projects -->
       <div class="flex-1 overflow-y-auto p-3 space-y-5">
-        <!-- Main Navigation -->
+        <!-- Overview & Filters -->
         <div>
           <div class="px-2 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ios-textSecondary">
-            Tổng quan &amp; Bộ lọc
+            Overview &amp; Filters
           </div>
           <div class="grid grid-cols-2 gap-2">
             <button data-view="dashboard" class="nav-pill flex items-center justify-between p-3 rounded-ios bg-ios-card hover:bg-ios-cardHover transition text-left border border-ios-separator/60">
@@ -394,9 +373,21 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
                 </div>
-                <div class="text-xs font-semibold text-ios-textPrimary">Hôm nay</div>
+                <div class="text-xs font-semibold text-ios-textPrimary">Today</div>
               </div>
               <span id="badge-today-tasks" class="text-lg font-bold text-ios-textPrimary self-start">0</span>
+            </button>
+
+            <button data-view="scheduled" class="nav-pill flex items-center justify-between p-3 rounded-ios bg-ios-card hover:bg-ios-cardHover transition text-left border border-ios-separator/60">
+              <div>
+                <div class="w-7 h-7 rounded-full bg-ios-purple flex items-center justify-center mb-1.5">
+                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <div class="text-xs font-semibold text-ios-textPrimary">Scheduled</div>
+              </div>
+              <span id="badge-scheduled-tasks" class="text-lg font-bold text-ios-textPrimary self-start">0</span>
             </button>
 
             <button data-view="urgent" class="nav-pill flex items-center justify-between p-3 rounded-ios bg-ios-card hover:bg-ios-cardHover transition text-left border border-ios-separator/60">
@@ -406,7 +397,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                   </svg>
                 </div>
-                <div class="text-xs font-semibold text-ios-textPrimary">Khẩn cấp</div>
+                <div class="text-xs font-semibold text-ios-textPrimary">Urgent</div>
               </div>
               <span id="badge-urgent-tasks" class="text-lg font-bold text-ios-textPrimary self-start">0</span>
             </button>
@@ -418,52 +409,62 @@
                     <path d="M5 3a1 1 0 011 1v1h11.586a1 1 0 01.707 1.707L15.414 9.586a1 1 0 000 1.414l2.879 2.879A1 1 0 0117.586 15.586H6V20a1 1 0 11-2 0V4a1 1 0 011-1z" />
                   </svg>
                 </div>
-                <div class="text-xs font-semibold text-ios-textPrimary">Gắn cờ</div>
+                <div class="text-xs font-semibold text-ios-textPrimary">Flagged</div>
               </div>
               <span id="badge-flagged-tasks" class="text-lg font-bold text-ios-textPrimary self-start">0</span>
+            </button>
+
+            <button data-view="completed" class="nav-pill flex items-center justify-between p-3 rounded-ios bg-ios-card hover:bg-ios-cardHover transition text-left border border-ios-separator/60">
+              <div>
+                <div class="w-7 h-7 rounded-full bg-ios-green flex items-center justify-center mb-1.5">
+                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <div class="text-xs font-semibold text-ios-textPrimary">Completed</div>
+              </div>
+              <span id="badge-completed-tasks" class="text-lg font-bold text-ios-textPrimary self-start">0</span>
             </button>
           </div>
         </div>
 
-        <!-- Projects Hierarchy Section (Neutral monochrome styling, no per-project colors) -->
+        <!-- Projects Section -->
         <div>
           <div class="px-2 mb-2 flex items-center justify-between">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-ios-textSecondary">
-              Projects (Dự án)
+              Projects
             </span>
-            <button id="open-create-project-btn" class="text-xs font-semibold text-ios-blue hover:opacity-80 transition">
-              + Project mới
+            <button type="button" id="open-create-project-btn" class="text-xs font-semibold text-ios-blue hover:opacity-80 transition">
+              + New Project
             </button>
           </div>
 
-          <div id="sidebar-projects-list" class="space-y-1">
-            <!-- Populated dynamically -->
-          </div>
+          <div id="sidebar-projects-list" class="space-y-1"></div>
         </div>
 
         <!-- Tags Cloud -->
         <div id="sidebar-tags-section" class="hidden">
           <div class="px-2 mb-2 text-[11px] font-semibold uppercase tracking-wider text-ios-textSecondary">
-            Thẻ (#)
+            Tags (#)
           </div>
           <div id="sidebar-tags-list" class="flex flex-wrap gap-1.5 px-2"></div>
         </div>
       </div>
 
-      <!-- Sidebar Footer Actions -->
+      <!-- Sidebar Footer Actions (No Settings & Backup bar here) -->
       <div class="p-3 border-t border-ios-separator flex items-center justify-between bg-ios-elevated">
-        <button id="sidebar-new-project-btn" class="flex items-center gap-2 text-xs font-semibold text-ios-blue hover:bg-ios-card px-3 py-2 rounded-xl transition">
+        <button type="button" id="sidebar-new-project-btn" class="flex items-center gap-2 text-xs font-semibold text-ios-blue hover:bg-ios-card px-3 py-2 rounded-xl transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
           </svg>
-          <span>Thêm Project</span>
+          <span>Add Project</span>
         </button>
 
-        <button id="sidebar-new-task-btn" class="flex items-center gap-1.5 text-xs font-semibold bg-ios-blue hover:bg-blue-500 text-white px-3.5 py-2 rounded-xl transition shadow-md shadow-ios-blue/20">
+        <button type="button" id="sidebar-new-task-btn" class="flex items-center gap-1.5 text-xs font-semibold bg-ios-blue hover:bg-blue-500 text-white px-3.5 py-2 rounded-xl transition shadow-md shadow-ios-blue/20">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
           </svg>
-          <span>Lời nhắc mới</span>
+          <span>+ New Reminder</span>
         </button>
       </div>
     </aside>
@@ -473,46 +474,56 @@
       <!-- Desktop Top Bar -->
       <div class="hidden lg:flex sticky top-0 z-20 glass-header border-b border-ios-separator px-8 py-4 items-center justify-between gap-4">
         <div class="min-w-0">
-          <h1 id="desktop-page-title" class="text-2xl font-bold tracking-tight text-ios-textPrimary truncate">Dashboard Tổng quan</h1>
-          <p id="desktop-page-subtitle" class="text-xs text-ios-textSecondary mt-0.5 truncate">Tiến độ hoàn thành từng Project, Task và nhiệm vụ phụ</p>
+          <h1 id="desktop-page-title" class="text-2xl font-bold tracking-tight text-ios-textPrimary truncate">Dashboard</h1>
+          <p id="desktop-page-subtitle" class="text-xs text-ios-textSecondary mt-0.5 truncate">Project completion progress, tasks, and subtasks</p>
         </div>
         <div class="flex items-center gap-3 shrink-0">
-          <div id="desktop-theme-slot"></div>
           <button
+            type="button"
+            id="desktop-settings-gear-btn"
+            title="Settings"
+            aria-label="Settings"
+            class="p-2.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-ios-textSecondary hover:text-ios-textPrimary border border-ios-separator transition"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </button>
+          <button
+            type="button"
             id="desktop-new-project-btn"
             class="px-4 py-2 rounded-xl bg-ios-card hover:bg-ios-cardHover text-sm font-medium text-ios-textPrimary border border-ios-separator transition flex items-center gap-2"
           >
             <span>+ Project</span>
           </button>
           <button
+            type="button"
             id="desktop-new-task-btn"
             class="px-4 py-2 rounded-xl bg-ios-blue hover:bg-blue-500 active:scale-[0.98] text-sm font-semibold text-white transition flex items-center gap-2 shadow-lg shadow-ios-blue/25"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
             </svg>
-            <span>Tạo Task mới</span>
+            <span>New Task</span>
           </button>
         </div>
       </div>
 
       <!-- Dynamic Workspace Container -->
-      <div id="workspace-content" class="flex-1 p-4 sm:p-6 lg:px-8 lg:py-6 space-y-6 max-w-6xl w-full mx-auto">
-        <!-- Rendered by JS -->
-      </div>
+      <div id="workspace-content" class="flex-1 p-4 sm:p-6 lg:px-8 lg:py-6 space-y-6 max-w-6xl w-full mx-auto"></div>
     </main>
   </div>
 
-  <!-- MODAL 1: iOS "CHI TIẾT" TASK / TẠO TASK -->
+  <!-- MODAL 1: iOS TASK DETAIL / CREATE MODAL -->
   <div id="task-detail-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4">
     <div class="modal-sheet relative w-full sm:max-w-lg max-h-[94vh] rounded-t-[26px] sm:rounded-[26px] border border-ios-separator flex flex-col overflow-hidden">
 
-      <!-- iOS Top Bar: [X]   Chi tiết   [✓ Blue Circle] -->
       <div class="px-4 py-3.5 bg-ios-elevated border-b border-ios-separator flex items-center justify-between shrink-0">
         <button
           type="button"
           id="close-task-modal-btn"
-          aria-label="Đóng"
+          aria-label="Close"
           class="w-9 h-9 rounded-full bg-ios-card hover:bg-ios-cardHover active:scale-95 flex items-center justify-center text-ios-textPrimary transition"
         >
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -520,12 +531,12 @@
           </svg>
         </button>
 
-        <h2 id="task-modal-heading" class="text-[17px] font-semibold text-ios-textPrimary tracking-tight">Chi tiết</h2>
+        <h2 id="task-modal-heading" class="text-[17px] font-semibold text-ios-textPrimary tracking-tight">Details</h2>
 
         <button
           type="button"
           id="confirm-task-modal-btn"
-          aria-label="Xác nhận"
+          aria-label="Confirm"
           class="w-9 h-9 rounded-full bg-ios-blue hover:bg-blue-500 active:scale-95 flex items-center justify-center text-white shadow-md shadow-ios-blue/30 transition"
         >
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
@@ -534,17 +545,16 @@
         </button>
       </div>
 
-      <!-- Scrollable iOS Grouped Settings Body -->
       <div class="flex-1 overflow-y-auto px-4 py-4 space-y-5 bg-[var(--ios-sub-bg)]">
 
-        <!-- Task Title & Notes Card -->
+        <!-- Title & Notes -->
         <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50">
           <div class="px-4 py-3">
-            <label class="block text-[11px] font-medium text-ios-textSecondary uppercase tracking-wider mb-1">Tiêu đề lời nhắc / Task</label>
+            <label class="block text-[11px] font-medium text-ios-textSecondary uppercase tracking-wider mb-1">Reminder / Task Title</label>
             <input
               id="detail-task-title"
               type="text"
-              placeholder="Tên công việc chính..."
+              placeholder="Task title..."
               class="w-full bg-transparent text-ios-textPrimary placeholder-ios-textTertiary text-[15px] font-medium focus:outline-none"
             />
           </div>
@@ -552,19 +562,19 @@
             <input
               id="detail-task-notes"
               type="text"
-              placeholder="Ghi chú thêm..."
+              placeholder="Notes..."
               class="w-full bg-transparent text-ios-textPrimary/90 placeholder-ios-textTertiary text-sm focus:outline-none"
             />
           </div>
         </div>
 
-        <!-- GROUP 1: Ngày & giờ -->
+        <!-- GROUP 1: Date & Time -->
         <div>
           <div class="px-3.5 mb-1.5 text-[13px] font-medium text-ios-textSecondary">
-            Ngày &amp; giờ
+            Date &amp; Time
           </div>
           <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50">
-            <!-- Ngày -->
+            <!-- Date -->
             <div class="px-4 py-3 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3">
                 <div class="w-7 h-7 rounded-lg bg-ios-red/15 text-ios-red flex items-center justify-center">
@@ -573,7 +583,7 @@
                   </svg>
                 </div>
                 <div>
-                  <span class="text-[15px] text-ios-textPrimary block leading-tight">Ngày</span>
+                  <span class="text-[15px] text-ios-textPrimary block leading-tight">Date</span>
                   <span id="detail-date-summary" class="text-xs text-ios-blue hidden"></span>
                 </div>
               </div>
@@ -583,7 +593,7 @@
               </label>
             </div>
 
-            <!-- Mini Calendar & Date Picker when Ngày is ON -->
+            <!-- Mini Calendar -->
             <div id="detail-date-picker-row" class="hidden px-4 py-3 bg-[var(--ios-sub-row)] space-y-3">
               <div class="flex items-center justify-between gap-3">
                 <span id="mini-calendar-month-label" class="text-sm font-semibold text-ios-textPrimary"></span>
@@ -593,16 +603,15 @@
                 </div>
               </div>
 
-              <!-- 7-column Mini Month Grid -->
               <div>
                 <div class="grid grid-cols-7 text-center text-[10px] font-semibold text-ios-textSecondary uppercase mb-1.5">
-                  <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+                  <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
                 </div>
                 <div id="mini-calendar-grid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
               </div>
 
               <div class="flex items-center justify-between gap-3 pt-1 border-t border-ios-separator/60">
-                <span class="text-xs text-ios-textSecondary">Hoặc nhập nhanh ngày</span>
+                <span class="text-xs text-ios-textSecondary">Date picker</span>
                 <input
                   id="detail-date-input"
                   type="date"
@@ -611,7 +620,7 @@
               </div>
             </div>
 
-            <!-- Thời gian -->
+            <!-- Time -->
             <div class="px-4 py-3 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3">
                 <div class="w-7 h-7 rounded-lg bg-ios-blue/15 text-ios-blue flex items-center justify-center">
@@ -619,7 +628,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </div>
-                <span class="text-[15px] text-ios-textPrimary">Thời gian</span>
+                <span class="text-[15px] text-ios-textPrimary">Time</span>
               </div>
               <label class="ios-switch">
                 <input id="detail-time-toggle" type="checkbox" />
@@ -627,7 +636,7 @@
               </label>
             </div>
             <div id="detail-time-picker-row" class="hidden px-4 py-2.5 bg-[var(--ios-sub-row)] flex items-center justify-between gap-3">
-              <span class="text-xs text-ios-textSecondary">Chọn giờ / phút</span>
+              <span class="text-xs text-ios-textSecondary">Select time</span>
               <input
                 id="detail-time-input"
                 type="time"
@@ -635,7 +644,7 @@
               />
             </div>
 
-            <!-- Khẩn cấp -->
+            <!-- Urgent -->
             <div class="px-4 py-3 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3">
                 <div class="w-7 h-7 rounded-lg bg-ios-orange/15 text-ios-orange flex items-center justify-center">
@@ -643,7 +652,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </div>
-                <span class="text-[15px] text-ios-textPrimary">Khẩn cấp</span>
+                <span class="text-[15px] text-ios-textPrimary">Urgent</span>
               </div>
               <label class="ios-switch">
                 <input id="detail-urgent-toggle" type="checkbox" />
@@ -652,13 +661,12 @@
             </div>
           </div>
           <p class="px-3.5 mt-1.5 text-xs text-ios-textSecondary">
-            Đánh dấu lời nhắc này là khẩn cấp để đặt cảnh báo.
+            Mark this reminder as urgent to set an alert.
           </p>
 
-          <!-- Lặp lại & Lời nhắc sớm (Hiển thị khi bật Ngày) -->
+          <!-- Repeat & Early Reminder (Shown when Date is ON) -->
           <div id="detail-repeat-section" class="hidden mt-3">
             <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50">
-              <!-- Lặp lại -->
               <button
                 type="button"
                 id="detail-repeat-trigger"
@@ -670,48 +678,46 @@
                       <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                     </svg>
                   </span>
-                  <span class="text-[15px] text-ios-textPrimary">Lặp lại</span>
+                  <span class="text-[15px] text-ios-textPrimary">Repeat</span>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <span id="detail-repeat-value-label" class="text-[15px] text-ios-textSecondary">Không</span>
+                  <span id="detail-repeat-value-label" class="text-[15px] text-ios-textSecondary">Never</span>
                   <svg class="w-3.5 h-3.5 text-ios-textTertiary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
                   </svg>
                 </div>
               </button>
 
-              <!-- Tùy chỉnh lặp lại (hiện khi chọn Tùy chỉnh) -->
               <div id="detail-custom-repeat-box" class="hidden px-4 py-3 bg-[var(--ios-sub-row)] space-y-2.5">
-                <div class="text-xs font-semibold text-ios-textSecondary">Tùy chỉnh chu kỳ lặp lại</div>
+                <div class="text-xs font-semibold text-ios-textSecondary">Custom Repeat Interval</div>
                 <div class="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label class="block text-[11px] text-ios-textSecondary mb-1">Mỗi</label>
+                    <label class="block text-[11px] text-ios-textSecondary mb-1">Every</label>
                     <input
                       id="detail-custom-repeat-interval"
                       type="number"
                       min="1"
                       max="365"
-                      value="1"
+                      value="3"
                       class="w-full bg-ios-card text-ios-textPrimary text-sm rounded-lg px-3 py-1.5 border border-ios-separator focus:outline-none focus:border-ios-blue"
                     />
                   </div>
                   <div>
-                    <label class="block text-[11px] text-ios-textSecondary mb-1">Đơn vị</label>
+                    <label class="block text-[11px] text-ios-textSecondary mb-1">Unit</label>
                     <select
                       id="detail-custom-repeat-unit"
                       class="w-full bg-ios-card text-ios-textPrimary text-sm rounded-lg px-2.5 py-1.5 border border-ios-separator focus:outline-none focus:border-ios-blue"
                     >
-                      <option value="hour">Giờ</option>
-                      <option value="day" selected>Ngày</option>
-                      <option value="week">Tuần</option>
-                      <option value="month">Tháng</option>
-                      <option value="year">Năm</option>
+                      <option value="hour">Hours</option>
+                      <option value="day" selected>Days</option>
+                      <option value="week">Weeks</option>
+                      <option value="month">Months</option>
+                      <option value="year">Years</option>
                     </select>
                   </div>
                 </div>
               </div>
 
-              <!-- Lời nhắc sớm -->
               <div class="px-4 py-3 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
                   <span class="w-7 h-7 flex items-center justify-center text-ios-textSecondary">
@@ -719,30 +725,30 @@
                       <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                     </svg>
                   </span>
-                  <span class="text-[15px] text-ios-textPrimary">Lời nhắc sớm</span>
+                  <span class="text-[15px] text-ios-textPrimary">Early Reminder</span>
                 </div>
                 <select
                   id="detail-early-reminder-select"
                   class="bg-transparent text-ios-textSecondary text-[15px] text-right focus:outline-none cursor-pointer"
                 >
-                  <option value="none" class="bg-ios-elevated text-ios-textPrimary">Không có</option>
-                  <option value="5m" class="bg-ios-elevated text-ios-textPrimary">Trước 5 phút</option>
-                  <option value="15m" class="bg-ios-elevated text-ios-textPrimary">Trước 15 phút</option>
-                  <option value="1h" class="bg-ios-elevated text-ios-textPrimary">Trước 1 giờ</option>
-                  <option value="1d" class="bg-ios-elevated text-ios-textPrimary">Trước 1 ngày</option>
+                  <option value="none" class="bg-ios-elevated text-ios-textPrimary">None</option>
+                  <option value="5m" class="bg-ios-elevated text-ios-textPrimary">5 minutes before</option>
+                  <option value="15m" class="bg-ios-elevated text-ios-textPrimary">15 minutes before</option>
+                  <option value="1h" class="bg-ios-elevated text-ios-textPrimary">1 hour before</option>
+                  <option value="1d" class="bg-ios-elevated text-ios-textPrimary">1 day before</option>
                 </select>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- GROUP 2: Tổ chức -->
+        <!-- GROUP 2: Organization -->
         <div>
           <div class="px-3.5 mb-1.5 text-[13px] font-medium text-ios-textSecondary">
-            Tổ chức
+            Organization
           </div>
           <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50">
-            <!-- Danh sách / Project -->
+            <!-- Project / List -->
             <div class="px-4 py-3 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
                 <span class="w-7 h-7 rounded-full bg-ios-card text-ios-textPrimary flex items-center justify-center shrink-0">
@@ -750,27 +756,25 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                   </svg>
                 </span>
-                <span class="text-[15px] text-ios-textPrimary">Danh sách</span>
+                <span class="text-[15px] text-ios-textPrimary">Project</span>
               </div>
               <div class="flex items-center gap-1.5">
                 <select
                   id="detail-project-select"
                   class="bg-transparent text-ios-textSecondary text-[15px] text-right focus:outline-none cursor-pointer pr-1"
-                >
-                  <!-- Populated with Projects -->
-                </select>
+                ></select>
                 <svg class="w-4 h-4 text-ios-textTertiary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                 </svg>
               </div>
             </div>
 
-            <!-- Thẻ (# tag) -->
+            <!-- Tags -->
             <div class="px-4 py-3">
               <button type="button" id="detail-tags-trigger" class="w-full flex items-center justify-between text-left">
                 <div class="flex items-center gap-3">
                   <span class="w-7 h-7 flex items-center justify-center text-ios-textSecondary font-bold text-base">#</span>
-                  <span class="text-[15px] text-ios-textPrimary">Thẻ</span>
+                  <span class="text-[15px] text-ios-textPrimary">Tags</span>
                 </div>
                 <div class="flex items-center gap-2">
                   <span id="detail-tags-preview" class="text-sm text-ios-blue truncate max-w-[160px]"></span>
@@ -785,17 +789,17 @@
                   <input
                     id="detail-new-tag-input"
                     type="text"
-                    placeholder="Thêm thẻ mới (vd: quan-trong, hoc-tap)..."
+                    placeholder="Add tag (e.g. urgent, sprint)..."
                     class="flex-1 bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
                   />
                   <button type="button" id="detail-add-tag-btn" class="px-3 py-2 rounded-lg bg-ios-blue text-white text-xs font-semibold">
-                    Thêm
+                    Add
                   </button>
                 </div>
               </div>
             </div>
 
-            <!-- Các nhiệm vụ phụ (Subtasks) -->
+            <!-- Subtasks -->
             <div class="px-4 py-3">
               <button type="button" id="detail-subtasks-trigger" class="w-full flex items-center justify-between text-left">
                 <div class="flex items-center gap-3">
@@ -804,7 +808,7 @@
                       <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10m-10 6h7" />
                     </svg>
                   </span>
-                  <span class="text-[15px] text-ios-textPrimary">Các nhiệm vụ phụ</span>
+                  <span class="text-[15px] text-ios-textPrimary">Subtasks</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                   <span id="detail-subtasks-count" class="text-[15px] text-ios-textSecondary">0</span>
@@ -814,25 +818,24 @@
                 </div>
               </button>
 
-              <!-- Subtask Manager Drawer -->
               <div id="detail-subtasks-editor" class="mt-3 pt-3 border-t border-ios-separator/60 space-y-2.5">
                 <div id="detail-subtasks-list" class="space-y-1.5"></div>
                 <div class="flex gap-2">
                   <input
                     id="detail-new-subtask-input"
                     type="text"
-                    placeholder="Nhập nhiệm vụ phụ..."
+                    placeholder="New subtask..."
                     class="flex-1 bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
                   />
                   <button type="button" id="detail-add-subtask-btn" class="px-3 py-2 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-blue text-xs font-semibold border border-ios-separator">
-                    + Thêm
+                    + Add
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Gắn cờ & Mức ưu tiên -->
+          <!-- Flag & Priority -->
           <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50 mt-3">
             <div class="px-4 py-3 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3">
@@ -841,7 +844,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
                   </svg>
                 </span>
-                <span class="text-[15px] text-ios-textPrimary">Gắn cờ</span>
+                <span class="text-[15px] text-ios-textPrimary">Flag</span>
               </div>
               <label class="ios-switch">
                 <input id="detail-flag-toggle" type="checkbox" />
@@ -852,17 +855,17 @@
             <div class="px-4 py-3 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3">
                 <span class="w-7 h-7 flex items-center justify-center text-ios-blue font-bold text-base">!</span>
-                <span class="text-[15px] text-ios-textPrimary">Mức ưu tiên</span>
+                <span class="text-[15px] text-ios-textPrimary">Priority</span>
               </div>
               <div class="flex items-center gap-1">
                 <select
                   id="detail-priority-select"
                   class="bg-transparent text-ios-textSecondary text-[15px] text-right focus:outline-none cursor-pointer"
                 >
-                  <option value="none" class="bg-ios-elevated text-ios-textPrimary">Không có</option>
-                  <option value="low" class="bg-ios-elevated text-ios-textPrimary">Thấp</option>
-                  <option value="medium" class="bg-ios-elevated text-ios-textPrimary">Trung bình</option>
-                  <option value="high" class="bg-ios-elevated text-ios-textPrimary">Cao</option>
+                  <option value="none" class="bg-ios-elevated text-ios-textPrimary">None</option>
+                  <option value="low" class="bg-ios-elevated text-ios-textPrimary">Low</option>
+                  <option value="medium" class="bg-ios-elevated text-ios-textPrimary">Medium</option>
+                  <option value="high" class="bg-ios-elevated text-ios-textPrimary">High</option>
                 </select>
                 <svg class="w-3.5 h-3.5 text-ios-textTertiary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
@@ -872,13 +875,12 @@
           </div>
         </div>
 
-        <!-- GROUP 3: Địa điểm & Người -->
+        <!-- GROUP 3: Location & Messaging -->
         <div>
           <div class="px-3.5 mb-1.5 text-[13px] font-medium text-ios-textSecondary">
-            Địa điểm &amp; Người
+            Location &amp; People
           </div>
           <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50">
-            <!-- Vị trí -->
             <div class="px-4 py-3 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3">
                 <span class="w-7 h-7 flex items-center justify-center text-ios-blue">
@@ -886,7 +888,7 @@
                     <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z" />
                   </svg>
                 </span>
-                <span class="text-[15px] text-ios-textPrimary">Vị trí</span>
+                <span class="text-[15px] text-ios-textPrimary">Location</span>
               </div>
               <label class="ios-switch">
                 <input id="detail-location-toggle" type="checkbox" />
@@ -897,12 +899,11 @@
               <input
                 id="detail-location-input"
                 type="text"
-                placeholder="Nhập địa điểm (vd: Văn phòng Q.1, Siêu thị)..."
+                placeholder="Enter location (e.g. Office, Grocery Store)..."
                 class="w-full bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
               />
             </div>
 
-            <!-- Khi nhắn tin -->
             <div class="px-4 py-3 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3">
                 <span class="w-7 h-7 flex items-center justify-center text-ios-green">
@@ -910,7 +911,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                   </svg>
                 </span>
-                <span class="text-[15px] text-ios-textPrimary">Khi nhắn tin</span>
+                <span class="text-[15px] text-ios-textPrimary">When Messaging</span>
               </div>
               <label class="ios-switch">
                 <input id="detail-message-toggle" type="checkbox" />
@@ -921,17 +922,17 @@
               <input
                 id="detail-message-contact"
                 type="text"
-                placeholder="Tên người liên hệ trong Tin nhắn..."
+                placeholder="Contact name in Messages..."
                 class="w-full bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
               />
             </div>
           </div>
           <p class="px-3.5 mt-1.5 text-xs text-ios-textSecondary leading-relaxed">
-            Việc chọn tùy chọn này sẽ hiển thị thông báo lời nhắc khi trò chuyện với một người trong Tin nhắn.
+            Selecting this option displays a reminder alert when chatting with someone in Messages.
           </p>
         </div>
 
-        <!-- GROUP 4: Thêm hình ảnh... -->
+        <!-- GROUP 4: Add Image -->
         <div class="pb-4">
           <div class="bg-ios-elevated rounded-ios overflow-hidden border border-ios-separator/50">
             <label
@@ -943,7 +944,7 @@
                   <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
               </span>
-              <span class="text-[15px] text-ios-textPrimary">Thêm hình ảnh...</span>
+              <span class="text-[15px] text-ios-textPrimary">Add Image...</span>
             </label>
             <input id="detail-image-file-input" type="file" accept="image/*" class="hidden" />
 
@@ -952,16 +953,16 @@
                 <img
                   id="detail-image-preview"
                   src=""
-                  alt="Ảnh đính kèm"
+                  alt="Attachment"
                   class="w-full max-h-52 object-cover"
-                  onerror="this.src='https://placehold.co/600x300/2C2C2E/FFFFFF?text=Anh+dinh+kem'"
+                  onerror="this.src='https://placehold.co/600x300/2C2C2E/FFFFFF?text=Image+Attachment'"
                 />
                 <button
                   type="button"
                   id="detail-remove-image-btn"
                   class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-black/75 hover:bg-ios-red text-white text-xs font-medium transition"
                 >
-                  Xóa ảnh
+                  Remove
                 </button>
               </div>
             </div>
@@ -972,67 +973,182 @@
             id="detail-delete-task-btn"
             class="hidden w-full mt-4 py-3 rounded-ios bg-ios-elevated hover:bg-ios-red/15 text-ios-red text-sm font-semibold border border-ios-separator/50 transition"
           >
-            Xóa lời nhắc này
+            Delete Reminder
           </button>
         </div>
 
       </div>
 
-      <!-- iOS Repeat Popover Menu (Matches reference image) -->
+      <!-- Repeat Popover Menu -->
       <div id="repeat-popover-backdrop" class="hidden fixed inset-0 z-[60] bg-black/35 flex items-center justify-center p-4">
-        <div id="repeat-popover-menu" class="repeat-popover w-full max-w-[270px] max-h-[82vh] overflow-y-auto rounded-[20px] border border-ios-separator shadow-2xl divide-y divide-ios-separator/70">
-          <!-- Populated dynamically by JS -->
-        </div>
+        <div id="repeat-popover-menu" class="repeat-popover w-full max-w-[270px] max-h-[82vh] overflow-y-auto rounded-[20px] border border-ios-separator shadow-2xl divide-y divide-ios-separator/70"></div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL 2: CREATE / EDIT PROJECT (No per-project color picker) -->
+  <!-- MODAL 2: CREATE / EDIT PROJECT + COLLABORATOR PERMISSIONS (VIEW ONLY / EDIT) -->
   <div id="project-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-xs p-4">
-    <div class="modal-sheet w-full max-w-md rounded-iosLg border border-ios-separator p-6 space-y-5">
+    <div class="modal-sheet w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-iosLg border border-ios-separator p-6 space-y-5">
       <div class="flex items-center justify-between">
-        <h3 id="project-modal-title" class="text-lg font-bold text-ios-textPrimary">Project mới</h3>
-        <button id="close-project-modal-btn" class="w-8 h-8 rounded-full bg-ios-card hover:bg-ios-cardHover flex items-center justify-center text-ios-textSecondary hover:text-ios-textPrimary">
+        <h3 id="project-modal-title" class="text-lg font-bold text-ios-textPrimary">New Project</h3>
+        <button type="button" id="close-project-modal-btn" class="w-8 h-8 rounded-full bg-ios-card hover:bg-ios-cardHover flex items-center justify-center text-ios-textSecondary hover:text-ios-textPrimary">
           ✕
         </button>
       </div>
 
       <div class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider mb-1.5">Tên Project</label>
+          <label class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider mb-1.5">Project Name</label>
           <input
             id="project-name-input"
             type="text"
-            placeholder="Ví dụ: Daily life, Sản phẩm App iOS..."
+            placeholder="e.g. Product Roadmap, Daily Life..."
             class="w-full bg-ios-card text-ios-textPrimary rounded-ios px-4 py-3 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue"
           />
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider mb-1.5">Mô tả mục tiêu</label>
+          <label class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider mb-1.5">Description</label>
           <input
             id="project-desc-input"
             type="text"
-            placeholder="Mô tả ngắn gọn về Project..."
+            placeholder="Short description of this project..."
             class="w-full bg-ios-card text-ios-textPrimary rounded-ios px-4 py-3 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue"
           />
+        </div>
+
+        <!-- Collaborators & Permissions -->
+        <div class="pt-2 border-t border-ios-separator space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider">
+              Collaborators &amp; Access Permissions
+            </label>
+            <p class="text-xs text-ios-textSecondary mt-0.5">
+              Share this project by email with <span class="font-semibold text-ios-textPrimary">Edit</span> or <span class="font-semibold text-ios-textPrimary">View Only</span> access.
+            </p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              id="collaborator-email-input"
+              type="email"
+              placeholder="teammate@example.com"
+              class="flex-1 bg-ios-card text-ios-textPrimary rounded-xl px-3.5 py-2.5 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue"
+            />
+            <select
+              id="collaborator-role-select"
+              class="bg-ios-card text-ios-textPrimary rounded-xl px-3 py-2.5 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue"
+            >
+              <option value="edit">Edit</option>
+              <option value="view">View Only</option>
+            </select>
+            <button
+              type="button"
+              id="add-collaborator-btn"
+              class="px-4 py-2.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-ios-blue text-sm font-semibold border border-ios-separator transition shrink-0"
+            >
+              Add
+            </button>
+          </div>
+
+          <div id="collaborators-list" class="space-y-2"></div>
         </div>
       </div>
 
       <div class="flex justify-end gap-2.5 pt-2">
-        <button id="cancel-project-modal-btn" class="px-4 py-2.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-sm font-medium text-ios-textSecondary">
-          Hủy
+        <button type="button" id="cancel-project-modal-btn" class="px-4 py-2.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-sm font-medium text-ios-textSecondary">
+          Cancel
         </button>
-        <button id="save-project-modal-btn" class="px-5 py-2.5 rounded-xl bg-ios-blue hover:bg-blue-500 text-sm font-semibold text-white">
-          Lưu Project
+        <button type="button" id="save-project-modal-btn" class="px-5 py-2.5 rounded-xl bg-ios-blue hover:bg-blue-500 text-sm font-semibold text-white">
+          Save Project
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Firebase SDK Module (Optional live integration if user supplies firebaseConfig) -->
+  <!-- MODAL 3: SETTINGS MODAL (Appearance, Background Notifications, Excel .xlsx Import/Backup) -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-xs p-4">
+    <div class="modal-sheet w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-iosLg border border-ios-separator p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-ios-textPrimary">Settings</h3>
+          <p class="text-xs text-ios-textSecondary">Appearance, background notifications, and Excel (.xlsx) backup</p>
+        </div>
+        <button type="button" id="close-settings-modal-btn" class="w-8 h-8 rounded-full bg-ios-card hover:bg-ios-cardHover flex items-center justify-center text-ios-textSecondary hover:text-ios-textPrimary">
+          ✕
+        </button>
+      </div>
+
+      <!-- Appearance -->
+      <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 flex items-center justify-between gap-4">
+        <div>
+          <div class="text-sm font-semibold text-ios-textPrimary">Appearance</div>
+          <div class="text-xs text-ios-textSecondary mt-0.5">Match device system or choose Light / Dark</div>
+        </div>
+        <div id="settings-theme-slot" class="shrink-0"></div>
+      </div>
+
+      <!-- Background & Device Notifications -->
+      <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 space-y-3">
+        <div class="flex items-center justify-between gap-4">
+          <div class="min-w-0">
+            <div class="text-sm font-semibold text-ios-textPrimary">Device &amp; Background Notifications</div>
+            <p class="text-xs text-ios-textSecondary mt-0.5 leading-relaxed">
+              Send alerts via Service Worker for due, scheduled, and urgent reminders even when the tab is in the background or closed (requires HTTPS / localhost &amp; notification permission).
+            </p>
+          </div>
+          <label class="ios-switch">
+            <input id="settings-notif-toggle" type="checkbox" />
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ios-separator/60">
+          <span id="notif-permission-status" class="text-xs text-ios-textSecondary">Permission: checking...</span>
+          <button
+            type="button"
+            id="send-test-notif-btn"
+            class="px-3.5 py-1.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-xs font-semibold text-ios-blue border border-ios-separator transition"
+          >
+            Send Test Alert
+          </button>
+        </div>
+      </div>
+
+      <!-- Excel (.xlsx) Import & Backup -->
+      <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 space-y-3">
+        <div>
+          <div class="text-sm font-semibold text-ios-textPrimary">Backup &amp; Import (Excel .xlsx)</div>
+          <p class="text-xs text-ios-textSecondary mt-0.5 leading-relaxed">
+            Export Projects, Collaborators, Tasks, and Subtasks to an Excel workbook (.xlsx) or restore from an existing .xlsx file.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <button
+            type="button"
+            id="export-excel-btn"
+            class="px-4 py-2.5 rounded-xl bg-ios-blue hover:bg-blue-500 text-xs font-semibold text-white transition shadow-sm"
+          >
+            Export Backup (.xlsx)
+          </button>
+
+          <label
+            for="import-excel-input"
+            class="px-4 py-2.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-xs font-semibold text-ios-textPrimary border border-ios-separator cursor-pointer transition"
+          >
+            Import Excel (.xlsx)
+          </label>
+          <input id="import-excel-input" type="file" accept=".xlsx,.xls" class="hidden" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK Module -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import {
       getAuth,
       signInWithEmailAndPassword,
@@ -1041,47 +1157,70 @@
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
-      getFirestore,
-      doc,
-      getDoc,
-      setDoc
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+      getDatabase,
+      ref,
+      get,
+      set
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
-    window.__firebaseBridge = {
-      initializeApp,
-      getAuth,
+    const firebaseConfig = {
+      apiKey: "AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0",
+      authDomain: "note-2be68.firebaseapp.com",
+      databaseURL: "https://note-2be68-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "note-2be68",
+      storageBucket: "note-2be68.firebasestorage.app",
+      messagingSenderId: "450365825272",
+      appId: "1:450365825272:web:de2ef32a3c8ed2c1ef9b0d",
+      measurementId: "G-SG6EWGD3YK"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    let analytics = null;
+    try {
+      analytics = getAnalytics(app);
+    } catch (_) {}
+
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    window.__firebaseApp = {
+      app,
+      analytics,
+      auth,
+      db,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
       signOut,
       onAuthStateChanged,
-      getFirestore,
-      doc,
-      getDoc,
-      setDoc
+      ref,
+      get,
+      set
     };
+
+    window.dispatchEvent(new CustomEvent('notepro-firebase-ready'));
   </script>
 
   <!-- MAIN APPLICATION LOGIC -->
   <script>
     (function () {
-      const STORAGE_PREFIX = 'ios_reminders_workspace_v2_';
+      const STORAGE_PREFIX = 'notepro_workspace_v3_';
       const SESSION_KEY = STORAGE_PREFIX + 'active_session';
-      const CUSTOM_FB_KEY = STORAGE_PREFIX + 'custom_firebase_config';
       const THEME_MODE_KEY = STORAGE_PREFIX + 'theme_mode'; // 'system' | 'light' | 'dark'
+      const NOTIF_ENABLED_KEY = STORAGE_PREFIX + 'notif_enabled';
 
       const REPEAT_OPTIONS = [
-        { id: 'none', label: 'Không' },
-        { id: 'hourly', label: 'Hàng giờ' },
-        { id: 'daily', label: 'Hàng ngày' },
-        { id: 'weekdays', label: 'Ngày thường' },
-        { id: 'weekends', label: 'Cuối tuần' },
-        { id: 'weekly', label: 'Hàng tuần' },
-        { id: 'biweekly', label: 'Hai tuần một lần' },
-        { id: 'monthly', label: 'Hàng tháng' },
-        { id: 'quarterly', label: 'Mỗi 3 tháng' },
-        { id: 'semiannual', label: 'Mỗi 6 tháng' },
-        { id: 'yearly', label: 'Hàng năm' },
-        { id: 'custom', label: 'Tùy chỉnh' }
+        { id: 'none', label: 'Never' },
+        { id: 'hourly', label: 'Hourly' },
+        { id: 'daily', label: 'Daily' },
+        { id: 'weekdays', label: 'Weekdays' },
+        { id: 'weekends', label: 'Weekends' },
+        { id: 'weekly', label: 'Weekly' },
+        { id: 'biweekly', label: 'Fortnightly' },
+        { id: 'monthly', label: 'Monthly' },
+        { id: 'quarterly', label: 'Every 3 Months' },
+        { id: 'semiannual', label: 'Every 6 Months' },
+        { id: 'yearly', label: 'Yearly' },
+        { id: 'custom', label: 'Custom' }
       ];
 
       const systemDarkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1109,11 +1248,10 @@
       function mountThemeSwitchers() {
         const tpl = document.getElementById('theme-mode-switcher-template');
         if (!tpl) return;
-        ['auth-theme-slot', 'sidebar-theme-slot', 'desktop-theme-slot'].forEach((slotId) => {
+        ['settings-theme-slot'].forEach((slotId) => {
           const slot = document.getElementById(slotId);
           if (slot && !slot.querySelector('.theme-mode-group')) {
-            const clone = tpl.content.cloneNode(true);
-            slot.appendChild(clone);
+            slot.appendChild(tpl.content.cloneNode(true));
           }
         });
 
@@ -1131,6 +1269,13 @@
           applyThemeMode('system');
         }
       });
+
+      function sanitizeEmailKey(email) {
+        return String(email || '')
+          .trim()
+          .toLowerCase()
+          .replace(/[.#$[\]]/g, '_');
+      }
 
       function getTodayISO() {
         const now = new Date();
@@ -1161,20 +1306,19 @@
       }
 
       function getRepeatLabel(repeatType, customRepeat) {
-        if (!repeatType || repeatType === 'none') return 'Không';
+        if (!repeatType || repeatType === 'none') return 'Never';
         if (repeatType === 'custom') {
           const interval = Math.max(1, Number(customRepeat?.interval) || 1);
           const unitMap = {
-            hour: 'giờ',
-            day: 'ngày',
-            week: 'tuần',
-            month: 'tháng',
-            year: 'năm'
+            hour: interval === 1 ? 'hour' : 'hours',
+            day: interval === 1 ? 'day' : 'days',
+            week: interval === 1 ? 'week' : 'weeks',
+            month: interval === 1 ? 'month' : 'months',
+            year: interval === 1 ? 'year' : 'years'
           };
-          const unitText = unitMap[customRepeat?.unit] || 'ngày';
-          return `Mỗi ${interval} ${unitText}`;
+          return `Every ${interval} ${unitMap[customRepeat?.unit] || 'days'}`;
         }
-        return REPEAT_OPTIONS.find((o) => o.id === repeatType)?.label || 'Không';
+        return REPEAT_OPTIONS.find((o) => o.id === repeatType)?.label || 'Never';
       }
 
       function computeNextOccurrence(task) {
@@ -1192,13 +1336,11 @@
           case 'hourly': {
             hasTime = true;
             const [hh, mm] = (task.dueTime || '09:00').split(':').map(Number);
-            const totalMinutes = (hh * 60 + mm + 60);
+            const totalMinutes = hh * 60 + mm + 60;
             const dayOverflow = Math.floor(totalMinutes / (24 * 60));
             nextDate.setDate(nextDate.getDate() + Math.max(0, dayOverflow));
             const wrapped = ((totalMinutes % (24 * 60)) + (24 * 60)) % (24 * 60);
-            const nh = String(Math.floor(wrapped / 60)).padStart(2, '0');
-            const nm = String(wrapped % 60).padStart(2, '0');
-            nextTime = `${nh}:${nm}`;
+            nextTime = `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
             break;
           }
           case 'daily':
@@ -1272,6 +1414,7 @@
         const today = getTodayISO();
         const yesterday = getOffsetDateISO(-1);
         const tomorrow = getOffsetDateISO(1);
+        const nextThreeDays = getOffsetDateISO(3);
 
         return {
           email,
@@ -1279,20 +1422,26 @@
           projects: [
             {
               id: 'proj-daily-life',
-              name: 'Daily life',
-              description: 'Nhịp sống hằng ngày, sức khỏe và gia đình',
+              ownerEmail: email,
+              name: 'Daily Life',
+              description: 'Daily routines, health, and home tasks',
+              collaborators: [],
               createdAt: new Date().toISOString()
             },
             {
-              id: 'proj-product-ios',
-              name: 'iOS App Launch',
-              description: 'Phát triển & hoàn thiện ứng dụng quản lý công việc',
+              id: 'proj-notepro-app',
+              ownerEmail: email,
+              name: 'NotePro App',
+              description: 'Product roadmap, sprints, and shared tasks',
+              collaborators: [],
               createdAt: new Date().toISOString()
             },
             {
-              id: 'proj-growth',
-              name: 'Học tập & Kỹ năng',
-              description: 'Đọc sách, kiến trúc hệ thống và ngoại ngữ',
+              id: 'proj-learning',
+              ownerEmail: email,
+              name: 'Learning & Skills',
+              description: 'Reading, architecture notes, and research',
+              collaborators: [],
               createdAt: new Date().toISOString()
             }
           ],
@@ -1300,26 +1449,26 @@
             {
               id: 'task-1',
               projectId: 'proj-daily-life',
-              title: 'Mua trái cây & sữa tươi buổi sáng',
-              notes: 'Ưu tiên chọn hàng tươi mới trước 9h',
+              title: 'Buy fresh fruit & milk in the morning',
+              notes: 'Pick up before 9:00 AM',
               completed: false,
               hasDate: true,
               dueDate: today,
               hasTime: true,
               dueTime: '08:30',
               urgent: false,
-              repeatType: 'daily',
-              customRepeat: { interval: 1, unit: 'day' },
+              repeatType: 'custom',
+              customRepeat: { interval: 3, unit: 'day' },
               earlyReminder: '15m',
-              tags: ['gia-dinh', 'mua-sam'],
+              tags: ['home', 'errands'],
               subtasks: [
-                { id: 'sub-1', title: 'Sữa tươi không đường (2 hộp)', done: true },
-                { id: 'sub-2', title: 'Táo Envy & chuối', done: false }
+                { id: 'sub-1', title: 'Unsweetened milk (2 cartons)', done: true },
+                { id: 'sub-2', title: 'Apples & bananas', done: false }
               ],
               flagged: true,
               priority: 'medium',
               hasLocation: true,
-              location: 'Siêu thị gần nhà',
+              location: 'Local Market',
               hasMessage: false,
               messageContact: '',
               image: '',
@@ -1327,9 +1476,9 @@
             },
             {
               id: 'task-2',
-              projectId: 'proj-product-ios',
-              title: 'Hoàn thiện màn hình Chi tiết Task chuẩn iOS',
-              notes: 'Kiểm tra tùy chọn Lặp lại, Ngày/Giờ/Khẩn cấp, thẻ và nhiệm vụ phụ',
+              projectId: 'proj-notepro-app',
+              title: 'Review recurring task auto-scheduling',
+              notes: 'Completing a recurring task keeps it done and creates the next task',
               completed: false,
               hasDate: true,
               dueDate: today,
@@ -1339,26 +1488,25 @@
               repeatType: 'weekly',
               customRepeat: { interval: 1, unit: 'week' },
               earlyReminder: '1h',
-              tags: ['ui-ux', 'ios-style'],
+              tags: ['notepro', 'release'],
               subtasks: [
-                { id: 'sub-3', title: 'Đồng bộ nút X và tick xanh dương', done: true },
-                { id: 'sub-4', title: 'Thêm menu Lặp lại chuẩn ảnh mẫu', done: true },
-                { id: 'sub-5', title: 'Test chế độ Sáng / Tối / Hệ thống', done: false }
+                { id: 'sub-3', title: 'Verify 3-day custom repeat calculation', done: true },
+                { id: 'sub-4', title: 'Check project permissions (Edit / View Only)', done: false }
               ],
               flagged: true,
               priority: 'high',
               hasLocation: false,
               location: '',
               hasMessage: true,
-              messageContact: 'Team Thiết kế',
+              messageContact: 'Product Team',
               image: '',
               createdAt: new Date().toISOString()
             },
             {
               id: 'task-3',
-              projectId: 'proj-product-ios',
-              title: 'Gửi báo cáo tiến độ sprint cho trưởng nhóm',
-              notes: 'Cập nhật tỷ lệ hoàn thành từng project',
+              projectId: 'proj-notepro-app',
+              title: 'Follow up overdue sprint items',
+              notes: 'Prioritize items past due date',
               completed: false,
               hasDate: true,
               dueDate: yesterday,
@@ -1368,10 +1516,8 @@
               repeatType: 'none',
               customRepeat: { interval: 1, unit: 'day' },
               earlyReminder: 'none',
-              tags: ['bao-cao'],
-              subtasks: [
-                { id: 'sub-6', title: 'Tổng hợp số liệu task trễ hạn', done: false }
-              ],
+              tags: ['sprint'],
+              subtasks: [],
               flagged: false,
               priority: 'high',
               hasLocation: false,
@@ -1383,22 +1529,47 @@
             },
             {
               id: 'task-4',
-              projectId: 'proj-growth',
-              title: 'Đọc 25 trang sách về thiết kế sản phẩm',
-              notes: 'Ghi chú lại các ý tưởng cải tiến trải nghiệm',
-              completed: true,
+              projectId: 'proj-learning',
+              title: 'Read 25 pages of product design book',
+              notes: 'Highlight key UX takeaways',
+              completed: false,
               hasDate: true,
-              dueDate: tomorrow,
+              dueDate: nextThreeDays,
               hasTime: true,
-              dueTime: '21:00',
+              dueTime: '20:30',
               urgent: false,
-              repeatType: 'daily',
+              repeatType: 'none',
               customRepeat: { interval: 1, unit: 'day' },
               earlyReminder: 'none',
-              tags: ['doc-sach'],
+              tags: ['reading'],
               subtasks: [],
               flagged: false,
               priority: 'low',
+              hasLocation: false,
+              location: '',
+              hasMessage: false,
+              messageContact: '',
+              image: '',
+              createdAt: new Date().toISOString()
+            },
+            {
+              id: 'task-5',
+              projectId: 'proj-learning',
+              title: 'Set up GitHub Pages deployment',
+              notes: 'Verify index.html and sw.js over HTTPS',
+              completed: true,
+              hasDate: true,
+              dueDate: tomorrow,
+              hasTime: false,
+              dueTime: '',
+              urgent: false,
+              repeatType: 'none',
+              customRepeat: { interval: 1, unit: 'day' },
+              earlyReminder: 'none',
+              tags: ['github'],
+              subtasks: [],
+              flagged: false,
+              priority: 'none',
               hasLocation: false,
               location: '',
               hasMessage: false,
@@ -1410,30 +1581,25 @@
         };
       }
 
-      // Application State
       const state = {
         userEmail: null,
-        authMode: 'local',
-        firebaseDb: null,
-        firebaseAuth: null,
+        isRegisterMode: false,
         currentView: 'dashboard',
         selectedProjectId: null,
         selectedTag: null,
         searchQuery: '',
         data: null,
-        // Task Detail Modal Working Buffer
         editingTaskId: null,
         draftSubtasks: [],
         draftTags: [],
         draftImage: '',
         draftRepeatType: 'none',
-        draftCustomRepeat: { interval: 1, unit: 'day' },
+        draftCustomRepeat: { interval: 3, unit: 'day' },
         calendarCursorDate: new Date(),
-        // Project Modal Working Buffer
-        editingProjectId: null
+        editingProjectId: null,
+        draftCollaborators: []
       };
 
-      // Toast Notification Helper
       function showToast(message, type = 'info') {
         const container = document.getElementById('toast-container');
         if (!container) return;
@@ -1456,32 +1622,224 @@
         }, 2800);
       }
 
-      function getStorageKeyForEmail(email) {
-        return STORAGE_PREFIX + encodeURIComponent(email.trim().toLowerCase());
+      // Service Worker & Background/Device Notification Engine
+      let swRegistration = null;
+
+      function isNotificationsEnabled() {
+        return localStorage.getItem(NOTIF_ENABLED_KEY) === 'true';
+      }
+
+      function setNotificationsEnabled(enabled) {
+        localStorage.setItem(NOTIF_ENABLED_KEY, enabled ? 'true' : 'false');
+      }
+
+      async function registerServiceWorker() {
+        if (!('serviceWorker' in navigator)) return null;
+        try {
+          const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+          swRegistration = reg;
+          return reg;
+        } catch (err) {
+          console.warn('Service Worker registration failed:', err);
+          return null;
+        }
+      }
+
+      async function triggerDeviceNotification(title, body, tag = '') {
+        if (!('Notification' in window)) return false;
+        if (Notification.permission !== 'granted') return false;
+
+        const payload = {
+          type: 'SHOW_NOTIFICATION',
+          title,
+          body,
+          tag: tag || ('notepro-' + Date.now()),
+          url: './'
+        };
+
+        try {
+          if (swRegistration && swRegistration.active) {
+            swRegistration.active.postMessage(payload);
+            return true;
+          }
+          if ('serviceWorker' in navigator) {
+            const readyReg = await navigator.serviceWorker.ready;
+            if (readyReg && readyReg.active) {
+              swRegistration = readyReg;
+              readyReg.active.postMessage(payload);
+              return true;
+            }
+          }
+        } catch (_) {}
+
+        try {
+          new Notification(title, {
+            body,
+            tag: payload.tag
+          });
+          return true;
+        } catch (err) {
+          console.warn('Notification error:', err);
+          return false;
+        }
+      }
+
+      function updateNotificationUI() {
+        const toggle = document.getElementById('settings-notif-toggle');
+        const statusEl = document.getElementById('notif-permission-status');
+        const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+        const enabled = isNotificationsEnabled() && perm === 'granted';
+
+        if (toggle) {
+          toggle.checked = enabled;
+        }
+        if (statusEl) {
+          statusEl.textContent = `Browser permission: ${perm} • ${enabled ? 'Active' : 'Off'}`;
+        }
+      }
+
+      async function handleNotificationToggleChange(wantsEnable) {
+        if (!wantsEnable) {
+          setNotificationsEnabled(false);
+          updateNotificationUI();
+          showToast('Background notifications turned off.', 'info');
+          return;
+        }
+
+        if (!('Notification' in window)) {
+          setNotificationsEnabled(false);
+          updateNotificationUI();
+          showToast('Notifications are not supported in this browser.', 'error');
+          return;
+        }
+
+        let permission = Notification.permission;
+        if (permission === 'default') {
+          permission = await Notification.requestPermission();
+        }
+
+        if (permission === 'granted') {
+          await registerServiceWorker();
+          setNotificationsEnabled(true);
+          updateNotificationUI();
+          showToast('Notifications enabled.', 'success');
+          await triggerDeviceNotification(
+            'NotePro Notifications Enabled',
+            'You will receive alerts for due, scheduled, and urgent tasks.'
+          );
+        } else {
+          setNotificationsEnabled(false);
+          updateNotificationUI();
+          showToast('Notification permission was not granted.', 'error');
+        }
+      }
+
+      function checkDueRemindersForNotifications() {
+        if (!state.data || !isNotificationsEnabled()) return;
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+        const today = getTodayISO();
+        const now = new Date();
+        const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+        state.data.tasks.forEach((task) => {
+          if (task.completed || !task.hasDate || !task.dueDate) return;
+          const alertKey = `notepro_notified_${state.userEmail}_${task.id}_${task.dueDate}_${task.dueTime || 'allday'}`;
+          if (localStorage.getItem(alertKey)) return;
+
+          let shouldAlert = false;
+          if (task.dueDate < today) {
+            shouldAlert = true;
+          } else if (task.dueDate === today) {
+            if (task.hasTime && task.dueTime) {
+              const [hh, mm] = task.dueTime.split(':').map(Number);
+              const taskMins = (hh || 0) * 60 + (mm || 0);
+              if (nowMinutes >= taskMins) {
+                shouldAlert = true;
+              }
+            } else {
+              shouldAlert = true;
+            }
+          }
+
+          if (shouldAlert) {
+            localStorage.setItem(alertKey, '1');
+            triggerDeviceNotification(
+              task.urgent ? `Urgent: ${task.title}` : `Reminder: ${task.title}`,
+              task.notes || `Due ${task.dueDate}${task.dueTime ? ' at ' + task.dueTime : ''}`,
+              alertKey
+            );
+          }
+        });
+      }
+
+      // Firebase Realtime Database + Local Storage Persistence
+      function getLocalDataKey(email) {
+        return STORAGE_PREFIX + 'data_' + encodeURIComponent(email.trim().toLowerCase());
+      }
+
+      function normalizeWorkspaceData(raw, fallbackEmail) {
+        const email = (fallbackEmail || raw?.email || '').trim().toLowerCase();
+        const base = createDefaultUserData(email);
+        const projects = Array.isArray(raw?.projects) && raw.projects.length > 0
+          ? raw.projects.map((p) => ({
+              ...p,
+              ownerEmail: (p.ownerEmail || email).toLowerCase(),
+              collaborators: Array.isArray(p.collaborators) ? p.collaborators : []
+            }))
+          : base.projects;
+
+        const tasks = Array.isArray(raw?.tasks)
+          ? raw.tasks.map((t) => ({
+              ...t,
+              subtasks: Array.isArray(t.subtasks) ? t.subtasks : [],
+              tags: Array.isArray(t.tags) ? t.tags : [],
+              customRepeat: t.customRepeat || { interval: 1, unit: 'day' }
+            }))
+          : [];
+
+        return {
+          email,
+          updatedAt: raw?.updatedAt || new Date().toISOString(),
+          projects,
+          tasks
+        };
       }
 
       async function persistUserData() {
         if (!state.userEmail || !state.data) return;
+        const cleanEmail = state.userEmail.trim().toLowerCase();
+        state.data.email = cleanEmail;
         state.data.updatedAt = new Date().toISOString();
 
         try {
-          localStorage.setItem(getStorageKeyForEmail(state.userEmail), JSON.stringify(state.data));
+          localStorage.setItem(getLocalDataKey(cleanEmail), JSON.stringify(state.data));
         } catch (err) {
-          console.warn('Local storage write warning:', err);
+          console.warn('LocalStorage error:', err);
         }
 
-        if (state.authMode === 'firebase' && state.firebaseDb && window.__firebaseBridge) {
+        const fb = window.__firebaseApp;
+        if (fb && fb.db) {
           try {
-            const { doc, setDoc } = window.__firebaseBridge;
-            const docRef = doc(state.firebaseDb, 'users', state.userEmail.toLowerCase(), 'workspace', 'main');
-            await setDoc(docRef, state.data);
-            updateSyncBadge('Đã đồng bộ Firestore');
+            const userKey = sanitizeEmailKey(cleanEmail);
+            await fb.set(fb.ref(fb.db, `workspaces/${userKey}`), state.data);
+
+            // Also publish shared projects so collaborators can read/write
+            for (const proj of state.data.projects) {
+              const projTasks = state.data.tasks.filter((t) => t.projectId === proj.id);
+              await fb.set(fb.ref(fb.db, `sharedProjects/${proj.id}`), {
+                project: proj,
+                tasks: projTasks,
+                updatedAt: state.data.updatedAt
+              });
+            }
+            updateSyncBadge('Synced with Firebase');
           } catch (err) {
-            console.error('Firestore sync error:', err);
-            updateSyncBadge('Lưu cục bộ (lỗi đồng bộ)');
+            console.warn('Firebase write error:', err);
+            updateSyncBadge('Saved locally');
           }
         } else {
-          updateSyncBadge('Đã lưu đám mây tài khoản');
+          updateSyncBadge('Saved locally');
         }
       }
 
@@ -1491,120 +1849,142 @@
       }
 
       async function loadUserData(email) {
-        const normalized = email.trim().toLowerCase();
+        const cleanEmail = email.trim().toLowerCase();
         let loaded = null;
 
-        if (state.authMode === 'firebase' && state.firebaseDb && window.__firebaseBridge) {
+        try {
+          const localRaw = localStorage.getItem(getLocalDataKey(cleanEmail));
+          if (localRaw) {
+            loaded = JSON.parse(localRaw);
+          }
+        } catch (_) {}
+
+        const fb = window.__firebaseApp;
+        if (fb && fb.db) {
           try {
-            const { doc, getDoc } = window.__firebaseBridge;
-            const docRef = doc(state.firebaseDb, 'users', normalized, 'workspace', 'main');
-            const snap = await getDoc(docRef);
+            const userKey = sanitizeEmailKey(cleanEmail);
+            const snap = await fb.get(fb.ref(fb.db, `workspaces/${userKey}`));
             if (snap.exists()) {
-              loaded = snap.data();
+              const cloudData = snap.val();
+              if (!loaded || new Date(cloudData.updatedAt || 0) >= new Date(loaded.updatedAt || 0)) {
+                loaded = cloudData;
+              }
             }
           } catch (err) {
-            console.error('Firestore read error:', err);
+            console.warn('Firebase read error:', err);
           }
         }
 
-        if (!loaded) {
+        const workspace = normalizeWorkspaceData(loaded, cleanEmail);
+
+        // Merge any shared projects where this user's email is listed as a collaborator
+        if (fb && fb.db) {
           try {
-            const raw = localStorage.getItem(getStorageKeyForEmail(normalized));
-            if (raw) {
-              loaded = JSON.parse(raw);
+            const sharedSnap = await fb.get(fb.ref(fb.db, 'sharedProjects'));
+            if (sharedSnap.exists()) {
+              const sharedMap = sharedSnap.val() || {};
+              Object.values(sharedMap).forEach((entry) => {
+                const proj = entry?.project;
+                if (!proj || !proj.id) return;
+                const collabs = Array.isArray(proj.collaborators) ? proj.collaborators : [];
+                const match = collabs.find((c) => String(c.email || '').toLowerCase() === cleanEmail);
+                const isOwner = String(proj.ownerEmail || '').toLowerCase() === cleanEmail;
+                if (match || isOwner) {
+                  const existingProjIdx = workspace.projects.findIndex((p) => p.id === proj.id);
+                  if (existingProjIdx === -1) {
+                    workspace.projects.push(proj);
+                  } else {
+                    workspace.projects[existingProjIdx] = proj;
+                  }
+
+                  if (Array.isArray(entry.tasks)) {
+                    const otherTasks = workspace.tasks.filter((t) => t.projectId !== proj.id);
+                    workspace.tasks = [...entry.tasks, ...otherTasks];
+                  }
+                }
+              });
             }
           } catch (err) {
-            console.warn('Error parsing saved user data:', err);
+            console.warn('Shared project merge warning:', err);
           }
         }
 
-        if (!loaded) {
-          loaded = createDefaultUserData(normalized);
-        }
-
-        loaded.projects = Array.isArray(loaded.projects) ? loaded.projects : [];
-        loaded.tasks = Array.isArray(loaded.tasks) ? loaded.tasks : [];
-
-        state.data = loaded;
+        state.data = workspace;
         await persistUserData();
       }
 
-      async function tryInitCustomFirebase() {
-        const rawConfig = localStorage.getItem(CUSTOM_FB_KEY);
-        const badge = document.getElementById('cloud-mode-badge');
-        if (!rawConfig || !window.__firebaseBridge) {
-          state.authMode = 'local';
-          if (badge) badge.textContent = 'Email Cloud';
-          return false;
-        }
+      // Auth Handlers
+      function setAuthRegisterMode(register) {
+        state.isRegisterMode = register;
+        const confirmWrap = document.getElementById('auth-confirm-password-wrap');
+        const confirmInput = document.getElementById('auth-confirm-password');
+        const submitBtn = document.getElementById('auth-submit-btn');
+        const toggleBtn = document.getElementById('toggle-auth-mode-btn');
 
-        try {
-          const parsed = JSON.parse(rawConfig);
-          if (!parsed.apiKey || !parsed.projectId) {
-            throw new Error('Thiếu apiKey hoặc projectId');
-          }
-          const { initializeApp, getAuth, getFirestore } = window.__firebaseBridge;
-          const app = initializeApp(parsed, 'ios-reminders-custom-app');
-          state.firebaseAuth = getAuth(app);
-          state.firebaseDb = getFirestore(app);
-          state.authMode = 'firebase';
-          if (badge) badge.textContent = 'Firebase Live';
-          return true;
-        } catch (err) {
-          console.warn('Custom Firebase init failed, fallback to Email Cloud:', err);
-          state.authMode = 'local';
-          if (badge) badge.textContent = 'Email Cloud';
-          return false;
+        if (register) {
+          confirmWrap.classList.remove('hidden');
+          confirmInput.required = true;
+          submitBtn.textContent = 'Create Account';
+          toggleBtn.textContent = 'Already have an account? Sign In';
+        } else {
+          confirmWrap.classList.add('hidden');
+          confirmInput.required = false;
+          confirmInput.value = '';
+          submitBtn.textContent = 'Sign In';
+          toggleBtn.textContent = 'Create new account';
         }
       }
 
-      async function handleLogin(email, password, isRegister = false) {
-        const cleanEmail = email.trim().toLowerCase();
-        if (!cleanEmail || !cleanEmail.includes('@')) {
-          showToast('Vui lòng nhập địa chỉ email hợp lệ.', 'error');
+      async function handleAuthSubmit(e) {
+        e.preventDefault();
+        const email = document.getElementById('auth-email').value.trim().toLowerCase();
+        const password = document.getElementById('auth-password').value;
+        const confirmPassword = document.getElementById('auth-confirm-password').value;
+
+        if (!email || !password) {
+          showToast('Please enter email and password.', 'error');
           return;
         }
 
-        await tryInitCustomFirebase();
-
-        if (state.authMode === 'firebase' && state.firebaseAuth && window.__firebaseBridge) {
-          try {
-            const { signInWithEmailAndPassword, createUserWithEmailAndPassword } = window.__firebaseBridge;
-            if (isRegister) {
-              await createUserWithEmailAndPassword(state.firebaseAuth, cleanEmail, password);
-              showToast('Đã tạo tài khoản Email thành công!', 'success');
-            } else {
-              await signInWithEmailAndPassword(state.firebaseAuth, cleanEmail, password);
-              showToast('Đăng nhập thành công!', 'success');
-            }
-          } catch (err) {
-            showToast(err.message || 'Đăng nhập Firebase thất bại.', 'error');
-            return;
-          }
-        } else {
-          localStorage.setItem(SESSION_KEY, JSON.stringify({ email: cleanEmail, loggedInAt: Date.now() }));
-          showToast(isRegister ? `Đã đăng ký & vào workspace ${cleanEmail}` : `Xin chào, ${cleanEmail}`, 'success');
+        if (state.isRegisterMode && password !== confirmPassword) {
+          showToast('Passwords do not match.', 'error');
+          return;
         }
 
-        state.userEmail = cleanEmail;
-        await loadUserData(cleanEmail);
+        const fb = window.__firebaseApp;
+        if (fb && fb.auth) {
+          try {
+            if (state.isRegisterMode) {
+              await fb.createUserWithEmailAndPassword(fb.auth, email, password);
+            } else {
+              await fb.signInWithEmailAndPassword(fb.auth, email, password);
+            }
+          } catch (err) {
+            showToast(err.message || 'Authentication failed.', 'error');
+            return;
+          }
+        }
+
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ email, loggedInAt: Date.now() }));
+        state.userEmail = email;
+        await loadUserData(email);
         enterAppView();
       }
 
-      async function handleLogout() {
-        if (state.authMode === 'firebase' && state.firebaseAuth && window.__firebaseBridge) {
+      async function handleSignOut() {
+        const fb = window.__firebaseApp;
+        if (fb && fb.auth) {
           try {
-            await window.__firebaseBridge.signOut(state.firebaseAuth);
-          } catch (e) {
-            console.warn(e);
-          }
+            await fb.signOut(fb.auth);
+          } catch (_) {}
         }
         localStorage.removeItem(SESSION_KEY);
         state.userEmail = null;
         state.data = null;
         document.getElementById('app-shell').classList.add('hidden');
         document.getElementById('auth-screen').classList.remove('hidden');
-        showToast('Đã đăng xuất khỏi tài khoản.', 'info');
+        document.getElementById('email-auth-form').reset();
+        setAuthRegisterMode(false);
       }
 
       function enterAppView() {
@@ -1619,14 +1999,33 @@
         }
 
         renderAll();
+        checkDueRemindersForNotifications();
       }
 
-      // Project & Task Helper Queries
+      // Project Access Control Helpers ('owner' | 'edit' | 'view')
+      function getProjectRole(project, email = state.userEmail) {
+        if (!project || !email) return 'edit';
+        const target = String(email).toLowerCase();
+        if (!project.ownerEmail || String(project.ownerEmail).toLowerCase() === target) {
+          return 'owner';
+        }
+        const collabs = Array.isArray(project.collaborators) ? project.collaborators : [];
+        const found = collabs.find((c) => String(c.email || '').toLowerCase() === target);
+        if (!found) return 'view';
+        return found.role === 'edit' ? 'edit' : 'view';
+      }
+
+      function canEditProject(project, email = state.userEmail) {
+        const role = getProjectRole(project, email);
+        return role === 'owner' || role === 'edit';
+      }
+
       function getProjectById(projectId) {
         if (!state.data) return null;
         return state.data.projects.find((p) => p.id === projectId) || state.data.projects[0] || null;
       }
 
+      // Filter & Task Logic
       function isTaskToday(task) {
         if (!task.hasDate || !task.dueDate) return false;
         return task.dueDate === getTodayISO();
@@ -1637,17 +2036,27 @@
         return task.dueDate < getTodayISO();
       }
 
-      async function toggleTaskCompletion(task) {
-        const nextCompleted = !task.completed;
-        task.completed = nextCompleted;
+      function isTaskScheduled(task) {
+        return !task.completed && Boolean(task.hasDate && task.dueDate);
+      }
 
-        // If completing a recurring task, automatically schedule next occurrence
-        if (nextCompleted && task.repeatType && task.repeatType !== 'none') {
+      async function toggleTaskCompletion(task) {
+        const proj = getProjectById(task.projectId);
+        if (!canEditProject(proj)) {
+          showToast('This project is View Only for your account.', 'error');
+          return;
+        }
+
+        const wasCompleted = Boolean(task.completed);
+        task.completed = !wasCompleted;
+
+        // When completing a recurring task, keep the completed task intact and spawn the next occurrence
+        if (!wasCompleted && task.repeatType && task.repeatType !== 'none') {
           const nextSchedule = computeNextOccurrence(task);
           if (nextSchedule) {
-            const recurringTask = {
+            const spawnedTask = {
               ...task,
-              id: 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+              id: 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
               completed: false,
               hasDate: nextSchedule.hasDate,
               dueDate: nextSchedule.dueDate,
@@ -1658,8 +2067,8 @@
               customRepeat: { ...(task.customRepeat || { interval: 1, unit: 'day' }) },
               createdAt: new Date().toISOString()
             };
-            state.data.tasks.unshift(recurringTask);
-            showToast(`Đã tự động tạo lần lặp tiếp theo (${nextSchedule.dueDate})`, 'success');
+            state.data.tasks.unshift(spawnedTask);
+            showToast(`Completed! Next occurrence scheduled for ${nextSchedule.dueDate}.`, 'success');
           }
         }
 
@@ -1672,11 +2081,15 @@
         let list = [...state.data.tasks];
 
         if (state.currentView === 'today') {
-          list = list.filter((t) => isTaskToday(t) || isTaskOverdue(t));
+          list = list.filter((t) => !t.completed && (isTaskToday(t) || isTaskOverdue(t)));
+        } else if (state.currentView === 'scheduled') {
+          list = list.filter((t) => isTaskScheduled(t));
         } else if (state.currentView === 'urgent') {
-          list = list.filter((t) => Boolean(t.urgent));
+          list = list.filter((t) => !t.completed && Boolean(t.urgent));
         } else if (state.currentView === 'flagged') {
-          list = list.filter((t) => Boolean(t.flagged));
+          list = list.filter((t) => !t.completed && Boolean(t.flagged));
+        } else if (state.currentView === 'completed') {
+          list = list.filter((t) => Boolean(t.completed));
         } else if (state.currentView === 'project' && state.selectedProjectId) {
           list = list.filter((t) => t.projectId === state.selectedProjectId);
         } else if (state.currentView === 'tag' && state.selectedTag) {
@@ -1704,6 +2117,7 @@
         return list;
       }
 
+      // Rendering
       function renderAll() {
         if (!state.data) return;
         renderSidebarBadgesAndLists();
@@ -1717,18 +2131,18 @@
 
         document.getElementById('badge-all-tasks').textContent = tasks.filter((t) => !t.completed).length;
         document.getElementById('badge-today-tasks').textContent = tasks.filter((t) => !t.completed && (isTaskToday(t) || isTaskOverdue(t))).length;
+        document.getElementById('badge-scheduled-tasks').textContent = tasks.filter((t) => isTaskScheduled(t)).length;
         document.getElementById('badge-urgent-tasks').textContent = tasks.filter((t) => !t.completed && t.urgent).length;
         document.getElementById('badge-flagged-tasks').textContent = tasks.filter((t) => !t.completed && t.flagged).length;
+        document.getElementById('badge-completed-tasks').textContent = tasks.filter((t) => t.completed).length;
 
         document.querySelectorAll('.nav-pill').forEach((btn) => {
-          const v = btn.dataset.view;
-          const active = v === state.currentView;
+          const active = btn.dataset.view === state.currentView;
           btn.classList.toggle('ring-2', active);
           btn.classList.toggle('ring-ios-blue', active);
           btn.classList.toggle('bg-ios-cardHover', active);
         });
 
-        // Projects list in sidebar (neutral styling)
         const projContainer = document.getElementById('sidebar-projects-list');
         projContainer.innerHTML = '';
 
@@ -1736,6 +2150,7 @@
           const projTasks = tasks.filter((t) => t.projectId === proj.id);
           const openCount = projTasks.filter((t) => !t.completed).length;
           const isSelected = state.currentView === 'project' && state.selectedProjectId === proj.id;
+          const role = getProjectRole(proj);
 
           const row = document.createElement('div');
           row.className = `group flex items-center justify-between px-2.5 py-2 rounded-xl cursor-pointer transition ${
@@ -1749,12 +2164,13 @@
                 </svg>
               </span>
               <span class="text-sm truncate">${escapeHtml(proj.name)}</span>
+              ${role === 'view' ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-ios-card text-ios-textSecondary shrink-0">View</span>' : ''}
             </div>
             <div class="flex items-center gap-1.5">
               <span class="text-xs font-semibold text-ios-textSecondary">${openCount}</span>
               <button
                 type="button"
-                title="Sửa Project"
+                title="Edit Project"
                 class="edit-proj-btn opacity-0 group-hover:opacity-100 p-1 rounded-md text-ios-textSecondary hover:text-ios-textPrimary hover:bg-ios-cardHover transition"
               >
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1781,7 +2197,6 @@
           projContainer.appendChild(row);
         });
 
-        // Tags section
         const tagSet = new Set();
         tasks.forEach((t) => (t.tags || []).forEach((tag) => tagSet.add(tag)));
         const tagsSection = document.getElementById('sidebar-tags-section');
@@ -1811,25 +2226,32 @@
       }
 
       function updateHeaderTitles() {
-        let title = 'Dashboard Tổng quan';
-        let subtitle = 'Tiến độ hoàn thành từng Project, Task và nhiệm vụ phụ';
+        let title = 'Dashboard';
+        let subtitle = 'Project completion progress, tasks, and subtasks';
 
         if (state.currentView === 'today') {
-          title = 'Hôm nay';
-          subtitle = 'Lời nhắc diễn ra hôm nay và các công việc quá hạn';
+          title = 'Today';
+          subtitle = 'Tasks due today and overdue items';
+        } else if (state.currentView === 'scheduled') {
+          title = 'Scheduled';
+          subtitle = 'Upcoming reminders with scheduled dates';
         } else if (state.currentView === 'urgent') {
-          title = 'Khẩn cấp';
-          subtitle = 'Các lời nhắc được đánh dấu khẩn cấp cần cảnh báo';
+          title = 'Urgent';
+          subtitle = 'High-alert reminders requiring immediate attention';
         } else if (state.currentView === 'flagged') {
-          title = 'Gắn cờ';
-          subtitle = 'Những mục quan trọng đã gắn cờ theo dõi';
+          title = 'Flagged';
+          subtitle = 'Pinned and flagged items';
+        } else if (state.currentView === 'completed') {
+          title = 'Completed';
+          subtitle = 'Finished reminders and tasks';
         } else if (state.currentView === 'project') {
           const proj = getProjectById(state.selectedProjectId);
+          const role = getProjectRole(proj);
           title = proj ? proj.name : 'Project';
-          subtitle = proj?.description || 'Danh sách Task & nhiệm vụ phụ thuộc Project';
+          subtitle = `${proj?.description || 'Project tasks and subtasks'} • Access: ${role === 'view' ? 'View Only' : 'Edit'}`;
         } else if (state.currentView === 'tag') {
           title = `#${state.selectedTag || ''}`;
-          subtitle = 'Lọc các task theo thẻ gắn nhãn';
+          subtitle = 'Tasks filtered by tag';
         }
 
         document.getElementById('desktop-page-title').textContent = title;
@@ -1859,24 +2281,23 @@
         const totalTasks = tasks.length;
         const completedTasks = tasks.filter((t) => t.completed).length;
         const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
-
         const overdueOrTodayCount = tasks.filter((t) => !t.completed && (isTaskToday(t) || isTaskOverdue(t))).length;
         const urgentCount = tasks.filter((t) => !t.completed && t.urgent).length;
 
         const wrapper = document.createElement('div');
         wrapper.className = 'space-y-6';
 
-        // 1. PRIMARY PRIORITY: Project % Progress Dashboard Cards (No per-project colors)
+        // 1. Project % Progress Cards
         const projSection = document.createElement('div');
         projSection.className = 'space-y-3';
         projSection.innerHTML = `
           <div class="flex items-center justify-between">
             <div>
-              <h2 class="text-base sm:text-lg font-bold tracking-tight text-ios-textPrimary">Tiến độ hoàn thành theo Project</h2>
-              <p class="text-xs text-ios-textSecondary">Nhấn vào từng Project để mở danh sách công việc chi tiết</p>
+              <h2 class="text-base sm:text-lg font-bold tracking-tight text-ios-textPrimary">Project Completion Progress</h2>
+              <p class="text-xs text-ios-textSecondary">Click any project to open its tasks and subtasks</p>
             </div>
-            <button id="dash-add-project-btn" class="text-xs font-semibold text-ios-blue hover:opacity-80 transition">
-              + Thêm Project
+            <button type="button" id="dash-add-project-btn" class="text-xs font-semibold text-ios-blue hover:opacity-80 transition">
+              + Add Project
             </button>
           </div>
         `;
@@ -1888,13 +2309,17 @@
           const pTasks = tasks.filter((t) => t.projectId === proj.id);
           const doneCount = pTasks.filter((t) => t.completed).length;
           const pct = pTasks.length > 0 ? Math.round((doneCount / pTasks.length) * 100) : 0;
+          const role = getProjectRole(proj);
 
           const card = document.createElement('div');
           card.className = 'bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-4 transition cursor-pointer flex flex-col justify-between gap-3.5';
           card.innerHTML = `
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <h3 class="text-base font-semibold text-ios-textPrimary truncate">${escapeHtml(proj.name)}</h3>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-semibold text-ios-textPrimary truncate">${escapeHtml(proj.name)}</h3>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-ios-card text-ios-textSecondary shrink-0">${role === 'view' ? 'View Only' : 'Edit'}</span>
+                </div>
                 <p class="text-xs text-ios-textSecondary truncate mt-0.5">${escapeHtml(proj.description || 'Project')}</p>
               </div>
               <span class="text-2xl font-bold text-ios-blue tabular-nums shrink-0">${pct}%</span>
@@ -1902,8 +2327,8 @@
 
             <div>
               <div class="flex items-center justify-between text-xs text-ios-textSecondary mb-1.5">
-                <span class="font-medium">${doneCount}/${pTasks.length} task hoàn thành</span>
-                <span>Mở Project →</span>
+                <span class="font-medium">${doneCount}/${pTasks.length} tasks completed</span>
+                <span>Open →</span>
               </div>
               <div class="w-full h-2 bg-ios-card rounded-full overflow-hidden">
                 <div class="h-full bg-ios-blue rounded-full transition-all duration-500" style="width: ${pct}%"></div>
@@ -1923,42 +2348,53 @@
         projSection.appendChild(projGrid);
         wrapper.appendChild(projSection);
 
-        // 2. Compact Supporting Metrics (Without "Tổng project")
+        // 2. Clickable KPI Cards: Overall Completion -> Completed, Today & Overdue -> Today, Urgent -> Urgent
         const kpiGrid = document.createElement('div');
         kpiGrid.className = 'grid grid-cols-1 sm:grid-cols-3 gap-3';
         kpiGrid.innerHTML = `
-          <div class="bg-ios-elevated border border-ios-separator rounded-ios p-4">
-            <div class="text-xs text-ios-textSecondary font-medium">Tỷ lệ hoàn thành chung</div>
+          <button type="button" id="kpi-overall-btn" class="text-left bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-4 transition cursor-pointer">
+            <div class="text-xs text-ios-textSecondary font-medium">Overall Completion</div>
             <div class="mt-1 flex items-baseline justify-between">
               <span class="text-2xl font-bold text-ios-green">${completionRate}%</span>
-              <span class="text-xs text-ios-textSecondary">${completedTasks}/${totalTasks} task</span>
+              <span class="text-xs text-ios-textSecondary">${completedTasks}/${totalTasks} tasks</span>
             </div>
             <div class="w-full h-1.5 bg-ios-card rounded-full overflow-hidden mt-2">
               <div class="h-full bg-ios-green rounded-full transition-all duration-500" style="width: ${completionRate}%"></div>
             </div>
-          </div>
+          </button>
 
-          <div class="bg-ios-elevated border border-ios-separator rounded-ios p-4">
-            <div class="text-xs text-ios-textSecondary font-medium">Hôm nay &amp; Quá hạn</div>
+          <button type="button" id="kpi-today-overdue-btn" class="text-left bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-4 transition cursor-pointer">
+            <div class="text-xs text-ios-textSecondary font-medium">Today &amp; Overdue</div>
             <div class="mt-1 flex items-baseline justify-between">
               <span class="text-2xl font-bold text-ios-orange">${overdueOrTodayCount}</span>
-              <span class="text-xs text-ios-textSecondary">Cần xử lý</span>
+              <span class="text-xs text-ios-textSecondary">View tasks →</span>
             </div>
-          </div>
+          </button>
 
-          <div class="bg-ios-elevated border border-ios-separator rounded-ios p-4">
-            <div class="text-xs text-ios-textSecondary font-medium">Khẩn cấp</div>
+          <button type="button" id="kpi-urgent-btn" class="text-left bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-4 transition cursor-pointer">
+            <div class="text-xs text-ios-textSecondary font-medium">Urgent</div>
             <div class="mt-1 flex items-baseline justify-between">
               <span class="text-2xl font-bold text-ios-red">${urgentCount}</span>
-              <span class="text-xs text-ios-textSecondary">Ưu tiên cảnh báo</span>
+              <span class="text-xs text-ios-textSecondary">View tasks →</span>
             </div>
-          </div>
+          </button>
         `;
         wrapper.appendChild(kpiGrid);
 
         setTimeout(() => {
-          const btn = document.getElementById('dash-add-project-btn');
-          if (btn) btn.addEventListener('click', () => openProjectModal(null));
+          document.getElementById('dash-add-project-btn')?.addEventListener('click', () => openProjectModal(null));
+          document.getElementById('kpi-overall-btn')?.addEventListener('click', () => {
+            state.currentView = 'completed';
+            renderAll();
+          });
+          document.getElementById('kpi-today-overdue-btn')?.addEventListener('click', () => {
+            state.currentView = 'today';
+            renderAll();
+          });
+          document.getElementById('kpi-urgent-btn')?.addEventListener('click', () => {
+            state.currentView = 'urgent';
+            renderAll();
+          });
         }, 0);
 
         return wrapper;
@@ -1968,6 +2404,8 @@
         const pTasks = state.data.tasks.filter((t) => t.projectId === proj.id);
         const doneCount = pTasks.filter((t) => t.completed).length;
         const pct = pTasks.length > 0 ? Math.round((doneCount / pTasks.length) * 100) : 0;
+        const role = getProjectRole(proj);
+        const editable = canEditProject(proj);
 
         const banner = document.createElement('div');
         banner.className = 'bg-ios-elevated border border-ios-separator rounded-iosLg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
@@ -1979,21 +2417,24 @@
               </svg>
             </span>
             <div>
-              <div class="flex items-center gap-2.5">
+              <div class="flex items-center flex-wrap gap-2">
                 <h2 class="text-xl font-bold text-ios-textPrimary">${escapeHtml(proj.name)}</h2>
-                <span class="text-sm font-bold text-ios-blue">${pct}% hoàn thành</span>
+                <span class="text-sm font-bold text-ios-blue">${pct}% done</span>
+                <span class="text-xs px-2 py-0.5 rounded-md bg-ios-card text-ios-textSecondary">${role === 'view' ? 'View Only' : 'Edit'}</span>
               </div>
-              <p class="text-xs text-ios-textSecondary mt-0.5">${escapeHtml(proj.description || 'Quản lý công việc chính & nhiệm vụ phụ')} (${doneCount}/${pTasks.length} task)</p>
+              <p class="text-xs text-ios-textSecondary mt-0.5">${escapeHtml(proj.description || 'Project tasks and subtasks')} (${doneCount}/${pTasks.length} completed)</p>
             </div>
           </div>
 
           <div class="flex items-center gap-2 self-end sm:self-center">
-            <button id="edit-current-project-btn" class="px-3 py-2 rounded-xl bg-ios-card hover:bg-ios-cardHover text-xs font-medium text-ios-textPrimary transition">
-              Chỉnh sửa
+            <button type="button" id="edit-current-project-btn" class="px-3 py-2 rounded-xl bg-ios-card hover:bg-ios-cardHover text-xs font-medium text-ios-textPrimary transition">
+              Edit &amp; Share
             </button>
-            <button id="delete-current-project-btn" class="px-3 py-2 rounded-xl bg-ios-card hover:bg-ios-red/15 text-xs font-medium text-ios-red transition">
-              Xóa
-            </button>
+            ${
+              editable
+                ? '<button type="button" id="delete-current-project-btn" class="px-3 py-2 rounded-xl bg-ios-card hover:bg-ios-red/15 text-xs font-medium text-ios-red transition">Delete</button>'
+                : ''
+            }
           </div>
         `;
 
@@ -2010,11 +2451,13 @@
         const section = document.createElement('div');
         section.className = 'space-y-3';
 
-        // Quick inline task bar
+        const activeProj = state.currentView === 'project' ? getProjectById(state.selectedProjectId) : null;
+        const canAddHere = !activeProj || canEditProject(activeProj);
+
         const quickAddCard = document.createElement('div');
         quickAddCard.className = 'bg-ios-elevated border border-ios-separator rounded-ios p-3 flex items-center gap-3';
         quickAddCard.innerHTML = `
-          <button type="button" id="quick-open-detail-btn" class="w-8 h-8 rounded-full bg-ios-blue/15 text-ios-blue flex items-center justify-center shrink-0 hover:bg-ios-blue hover:text-white transition" title="Mở màn hình Chi tiết đầy đủ">
+          <button type="button" id="quick-open-detail-btn" class="w-8 h-8 rounded-full bg-ios-blue/15 text-ios-blue flex items-center justify-center shrink-0 hover:bg-ios-blue hover:text-white transition" title="Open Details">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
             </svg>
@@ -2022,35 +2465,34 @@
           <input
             id="quick-task-title-input"
             type="text"
-            placeholder="Thêm lời nhắc / task nhanh... (Enter để lưu hoặc nhấn Chi tiết)"
-            class="flex-1 bg-transparent text-sm text-ios-textPrimary placeholder-ios-textSecondary focus:outline-none"
+            ${canAddHere ? '' : 'disabled'}
+            placeholder="${canAddHere ? 'Add a reminder / task... (Press Enter or click Details)' : 'View Only project — cannot add tasks'}"
+            class="flex-1 bg-transparent text-sm text-ios-textPrimary placeholder-ios-textSecondary focus:outline-none disabled:opacity-60"
           />
           <button type="button" id="quick-detail-modal-trigger" class="px-3 py-1.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-xs font-semibold text-ios-blue transition shrink-0">
-            Chi tiết
+            Details
           </button>
         `;
         section.appendChild(quickAddCard);
 
-        // List Header
         const headerRow = document.createElement('div');
         headerRow.className = 'flex items-center justify-between px-1';
         headerRow.innerHTML = `
           <span class="text-xs font-semibold uppercase tracking-wider text-ios-textSecondary">
-            Danh sách công việc (${filtered.length})
+            Tasks (${filtered.length})
           </span>
-          <span class="text-xs text-ios-textSecondary">Nhấn vào task để mở "Chi tiết"</span>
+          <span class="text-xs text-ios-textSecondary">Click a task to view or edit Details</span>
         `;
         section.appendChild(headerRow);
 
-        // Task Items Container
         const listCard = document.createElement('div');
         listCard.className = 'bg-ios-elevated border border-ios-separator rounded-ios overflow-hidden divide-y divide-ios-separator/60';
 
         if (filtered.length === 0) {
           listCard.innerHTML = `
             <div class="p-8 text-center">
-              <p class="text-sm font-medium text-ios-textSecondary">Chưa có lời nhắc nào trong mục này.</p>
-              <p class="text-xs text-ios-textTertiary mt-1">Hãy thêm task mới hoặc chuyển sang bộ lọc khác.</p>
+              <p class="text-sm font-medium text-ios-textSecondary">No tasks found in this view.</p>
+              <p class="text-xs text-ios-textTertiary mt-1">Create a new reminder or switch filters.</p>
             </div>
           `;
         } else {
@@ -2064,22 +2506,22 @@
 
             const row = document.createElement('div');
             row.className = `p-4 hover:bg-ios-card/50 transition cursor-pointer flex items-start gap-3.5 ${
-              task.completed ? 'opacity-60' : ''
+              task.completed ? 'opacity-65' : ''
             }`;
 
             const priorityBadge =
               task.priority === 'high'
-                ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-ios-red/15 text-ios-red">Ưu tiên Cao</span>'
+                ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-ios-red/15 text-ios-red">High</span>'
                 : task.priority === 'medium'
-                ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-ios-orange/15 text-ios-orange">Trung bình</span>'
+                ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-ios-orange/15 text-ios-orange">Medium</span>'
                 : task.priority === 'low'
-                ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-ios-blue/15 text-ios-blue">Thấp</span>'
+                ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-ios-blue/15 text-ios-blue">Low</span>'
                 : '';
 
             row.innerHTML = `
               <button
                 type="button"
-                aria-label="Đánh dấu hoàn thành"
+                aria-label="Toggle completed"
                 class="task-checkbox mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
                   task.completed
                     ? 'bg-ios-blue border-ios-blue text-white'
@@ -2094,19 +2536,16 @@
               </button>
 
               <div class="flex-1 min-w-0">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="flex items-center flex-wrap gap-1.5">
-                    ${task.urgent ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-ios-red text-white">KHẨN CẤP</span>' : ''}
-                    <span class="text-[15px] font-medium ${task.completed ? 'line-through text-ios-textSecondary' : 'text-ios-textPrimary'}">
-                      ${escapeHtml(task.title)}
-                    </span>
-                    ${task.flagged ? '<span class="text-ios-orange text-xs" title="Đã gắn cờ">⚑</span>' : ''}
-                  </div>
+                <div class="flex items-center flex-wrap gap-1.5">
+                  ${task.urgent ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-ios-red text-white">URGENT</span>' : ''}
+                  <span class="text-[15px] font-medium ${task.completed ? 'line-through text-ios-textSecondary' : 'text-ios-textPrimary'}">
+                    ${escapeHtml(task.title)}
+                  </span>
+                  ${task.flagged ? '<span class="text-ios-orange text-xs" title="Flagged">⚑</span>' : ''}
                 </div>
 
                 ${task.notes ? `<p class="text-xs text-ios-textSecondary mt-1 line-clamp-1">${escapeHtml(task.notes)}</p>` : ''}
 
-                <!-- Metadata Row -->
                 <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
                   ${
                     proj
@@ -2135,7 +2574,7 @@
                   ${
                     subs.length > 0
                       ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-ios-card text-ios-textPrimary/85 font-medium">
-                          ☰ ${doneSubs}/${subs.length} nhiệm vụ phụ
+                          ☰ ${doneSubs}/${subs.length} subtasks
                         </span>`
                       : ''
                   }
@@ -2148,10 +2587,9 @@
 
                   ${task.hasLocation && task.location ? `<span class="text-ios-textSecondary">📍 ${escapeHtml(task.location)}</span>` : ''}
                   ${task.hasMessage && task.messageContact ? `<span class="text-ios-green">💬 ${escapeHtml(task.messageContact)}</span>` : ''}
-                  ${task.image ? '<span class="text-ios-textSecondary font-medium">🖼 Có ảnh</span>' : ''}
+                  ${task.image ? '<span class="text-ios-textSecondary font-medium">🖼 Image</span>' : ''}
                 </div>
 
-                <!-- Subtasks interactive preview -->
                 ${
                   subs.length > 0
                     ? `<div class="mt-2.5 pl-3 border-l-2 border-ios-separator space-y-1">
@@ -2180,7 +2618,7 @@
                           src="${task.image}"
                           alt="${escapeHtml(task.title)}"
                           class="h-24 w-auto rounded-xl object-cover border border-ios-separator"
-                          onerror="this.src='https://placehold.co/320x160/2C2C2E/FFFFFF?text=Anh+Task'"
+                          onerror="this.src='https://placehold.co/320x160/2C2C2E/FFFFFF?text=Task+Image'"
                         />
                       </div>`
                     : ''
@@ -2196,6 +2634,10 @@
             row.querySelectorAll('.subtask-toggle-btn').forEach((subBtn) => {
               subBtn.addEventListener('click', async (e) => {
                 e.stopPropagation();
+                if (!canEditProject(proj)) {
+                  showToast('This project is View Only for your account.', 'error');
+                  return;
+                }
                 const subId = subBtn.closest('.subtask-inline-row')?.dataset.subId;
                 const targetSub = (task.subtasks || []).find((s) => s.id === subId);
                 if (targetSub) {
@@ -2222,15 +2664,20 @@
           const plusBtn = document.getElementById('quick-open-detail-btn');
 
           const createQuickTask = async () => {
+            if (!canAddHere) {
+              showToast('This project is View Only for your account.', 'error');
+              return;
+            }
             const val = (input?.value || '').trim();
             if (!val) {
               openTaskDetailModal(null);
               return;
             }
+            const editableProj = state.data.projects.find((p) => canEditProject(p));
             const targetProjId =
               state.currentView === 'project' && state.selectedProjectId
                 ? state.selectedProjectId
-                : state.data.projects[0]?.id || 'proj-daily-life';
+                : editableProj?.id || state.data.projects[0]?.id || 'proj-daily-life';
 
             const newTask = {
               id: 'task-' + Date.now(),
@@ -2238,8 +2685,8 @@
               title: val,
               notes: '',
               completed: false,
-              hasDate: state.currentView === 'today',
-              dueDate: state.currentView === 'today' ? getTodayISO() : '',
+              hasDate: state.currentView === 'today' || state.currentView === 'scheduled',
+              dueDate: state.currentView === 'today' ? getTodayISO() : state.currentView === 'scheduled' ? getOffsetDateISO(1) : '',
               hasTime: false,
               dueTime: '',
               urgent: state.currentView === 'urgent',
@@ -2262,7 +2709,7 @@
             input.value = '';
             await persistUserData();
             renderAll();
-            showToast('Đã thêm lời nhắc mới!', 'success');
+            showToast('Reminder added.', 'success');
           };
 
           input?.addEventListener('keydown', (e) => {
@@ -2286,7 +2733,7 @@
         return section;
       }
 
-      // Mini Calendar Renderer when Ngày toggle is ON
+      // Mini Calendar & Repeat Controls
       function renderMiniCalendar() {
         const selectedISO = document.getElementById('detail-date-input').value || getTodayISO();
         const todayISO = getTodayISO();
@@ -2295,14 +2742,13 @@
         const month = cursor.getMonth();
 
         const monthNames = [
-          'tháng 1', 'tháng 2', 'tháng 3', 'tháng 4', 'tháng 5', 'tháng 6',
-          'tháng 7', 'tháng 8', 'tháng 9', 'tháng 10', 'tháng 11', 'tháng 12'
+          'January', 'February', 'March', 'April', 'May', 'June',
+          'July', 'August', 'September', 'October', 'November', 'December'
         ];
-        document.getElementById('mini-calendar-month-label').textContent = `${monthNames[month]} năm ${year}`;
+        document.getElementById('mini-calendar-month-label').textContent = `${monthNames[month]} ${year}`;
         document.getElementById('detail-date-summary').textContent = selectedISO;
 
         const firstDayOfMonth = new Date(year, month, 1);
-        // Monday-first offset: Mon=0 .. Sun=6
         const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
         const daysInMonth = new Date(year, month + 1, 0).getDate();
 
@@ -2354,7 +2800,6 @@
         }
       }
 
-      // Repeat Popover Menu (Matches reference image)
       function openRepeatPopover() {
         const menu = document.getElementById('repeat-popover-menu');
         menu.innerHTML = '';
@@ -2402,7 +2847,7 @@
         );
       }
 
-      // iOS "CHI TIẾT" MODAL LOGIC
+      // Task Detail Modal
       function openTaskDetailModal(taskId = null, prefillTitle = '') {
         state.editingTaskId = taskId;
         const existing = taskId ? state.data.tasks.find((t) => t.id === taskId) : null;
@@ -2426,13 +2871,15 @@
         document.getElementById('detail-task-title').value = existing ? existing.title : prefillTitle;
         document.getElementById('detail-task-notes').value = existing ? existing.notes || '' : '';
 
-        // Date & Time & Urgent
-        const hasDate = existing ? Boolean(existing.hasDate) : state.currentView === 'today';
+        const hasDate = existing
+          ? Boolean(existing.hasDate)
+          : state.currentView === 'today' || state.currentView === 'scheduled';
         const hasTime = existing ? Boolean(existing.hasTime) : false;
         const urgent = existing ? Boolean(existing.urgent) : state.currentView === 'urgent';
 
         document.getElementById('detail-date-toggle').checked = hasDate;
-        document.getElementById('detail-date-input').value = existing?.dueDate || getTodayISO();
+        document.getElementById('detail-date-input').value =
+          existing?.dueDate || (state.currentView === 'scheduled' ? getOffsetDateISO(1) : getTodayISO());
         syncDateDependentSections();
 
         document.getElementById('detail-time-toggle').checked = hasTime;
@@ -2441,10 +2888,9 @@
 
         document.getElementById('detail-urgent-toggle').checked = urgent;
 
-        // Repeat & Early Reminder
         state.draftRepeatType = existing?.repeatType || 'none';
         state.draftCustomRepeat = {
-          interval: existing?.customRepeat?.interval || 1,
+          interval: existing?.customRepeat?.interval || 3,
           unit: existing?.customRepeat?.unit || 'day'
         };
         document.getElementById('detail-custom-repeat-interval').value = state.draftCustomRepeat.interval;
@@ -2452,7 +2898,6 @@
         document.getElementById('detail-early-reminder-select').value = existing?.earlyReminder || 'none';
         updateRepeatUI();
 
-        // Tags & Subtasks & Image
         state.draftTags = existing && Array.isArray(existing.tags) ? [...existing.tags] : [];
         state.draftSubtasks =
           existing && Array.isArray(existing.subtasks)
@@ -2464,13 +2909,11 @@
         renderDraftSubtasks();
         renderDraftImage();
 
-        // Flag & Priority
         document.getElementById('detail-flag-toggle').checked = existing
           ? Boolean(existing.flagged)
           : state.currentView === 'flagged';
         document.getElementById('detail-priority-select').value = existing?.priority || 'none';
 
-        // Location & Message
         const hasLoc = existing ? Boolean(existing.hasLocation) : false;
         const hasMsg = existing ? Boolean(existing.hasMessage) : false;
 
@@ -2560,8 +3003,15 @@
       async function saveTaskFromDetailModal() {
         const title = document.getElementById('detail-task-title').value.trim();
         if (!title) {
-          showToast('Vui lòng nhập tên lời nhắc / task.', 'error');
+          showToast('Please enter a task title.', 'error');
           document.getElementById('detail-task-title').focus();
+          return;
+        }
+
+        const projectId = document.getElementById('detail-project-select').value;
+        const targetProj = getProjectById(projectId);
+        if (!canEditProject(targetProj)) {
+          showToast('This project is View Only for your account.', 'error');
           return;
         }
 
@@ -2576,8 +3026,6 @@
           unit: document.getElementById('detail-custom-repeat-unit').value || 'day'
         };
         const earlyReminder = hasDate ? document.getElementById('detail-early-reminder-select').value : 'none';
-
-        const projectId = document.getElementById('detail-project-select').value;
         const flagged = document.getElementById('detail-flag-toggle').checked;
         const priority = document.getElementById('detail-priority-select').value;
         const hasLocation = document.getElementById('detail-location-toggle').checked;
@@ -2613,7 +3061,7 @@
               image: state.draftImage
             };
           }
-          showToast('Đã cập nhật chi tiết lời nhắc!', 'success');
+          showToast('Task updated.', 'success');
         } else {
           state.data.tasks.unshift({
             id: 'task-' + Date.now(),
@@ -2640,22 +3088,71 @@
             image: state.draftImage,
             createdAt: new Date().toISOString()
           });
-          showToast('Đã tạo lời nhắc mới!', 'success');
+          showToast('Task created.', 'success');
         }
 
         closeTaskDetailModal();
         await persistUserData();
         renderAll();
+        checkDueRemindersForNotifications();
       }
 
-      // PROJECT MODAL LOGIC (No per-project color)
+      // Project Modal & Collaborator Permissions ('view' | 'edit')
+      function renderDraftCollaborators() {
+        const list = document.getElementById('collaborators-list');
+        list.innerHTML = '';
+
+        if (!state.draftCollaborators.length) {
+          list.innerHTML = '<div class="text-xs text-ios-textTertiary">No collaborators invited yet.</div>';
+          return;
+        }
+
+        state.draftCollaborators.forEach((collab, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-ios-card px-3 py-2 rounded-xl border border-ios-separator/60';
+          row.innerHTML = `
+            <span class="text-xs font-medium text-ios-textPrimary truncate">${escapeHtml(collab.email)}</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <select class="collab-role-select bg-ios-elevated text-xs text-ios-textPrimary rounded-lg px-2 py-1 border border-ios-separator">
+                <option value="edit" ${collab.role === 'edit' ? 'selected' : ''}>Edit</option>
+                <option value="view" ${collab.role === 'view' ? 'selected' : ''}>View Only</option>
+              </select>
+              <button type="button" class="remove-collab-btn text-xs text-ios-red hover:opacity-80 px-1">✕</button>
+            </div>
+          `;
+
+          row.querySelector('.collab-role-select').addEventListener('change', (e) => {
+            state.draftCollaborators[idx].role = e.target.value === 'edit' ? 'edit' : 'view';
+          });
+
+          row.querySelector('.remove-collab-btn').addEventListener('click', () => {
+            state.draftCollaborators.splice(idx, 1);
+            renderDraftCollaborators();
+          });
+
+          list.appendChild(row);
+        });
+      }
+
       function openProjectModal(projectId = null) {
         state.editingProjectId = projectId;
         const existing = projectId ? state.data.projects.find((p) => p.id === projectId) : null;
 
-        document.getElementById('project-modal-title').textContent = existing ? 'Chỉnh sửa Project' : 'Project mới';
+        if (existing && !canEditProject(existing)) {
+          showToast('This project is View Only for your account.', 'error');
+          return;
+        }
+
+        document.getElementById('project-modal-title').textContent = existing ? 'Edit Project & Sharing' : 'New Project';
         document.getElementById('project-name-input').value = existing?.name || '';
         document.getElementById('project-desc-input').value = existing?.description || '';
+        document.getElementById('collaborator-email-input').value = '';
+        document.getElementById('collaborator-role-select').value = 'edit';
+
+        state.draftCollaborators = Array.isArray(existing?.collaborators)
+          ? existing.collaborators.map((c) => ({ email: c.email, role: c.role === 'edit' ? 'edit' : 'view' }))
+          : [];
+        renderDraftCollaborators();
 
         const modal = document.getElementById('project-modal');
         modal.classList.remove('hidden');
@@ -2673,7 +3170,7 @@
         const name = document.getElementById('project-name-input').value.trim();
         const desc = document.getElementById('project-desc-input').value.trim();
         if (!name) {
-          showToast('Vui lòng nhập tên Project.', 'error');
+          showToast('Please enter a project name.', 'error');
           return;
         }
 
@@ -2682,19 +3179,22 @@
           if (idx !== -1) {
             state.data.projects[idx].name = name;
             state.data.projects[idx].description = desc;
+            state.data.projects[idx].collaborators = [...state.draftCollaborators];
           }
-          showToast('Đã cập nhật Project!', 'success');
+          showToast('Project updated.', 'success');
         } else {
           const newId = 'proj-' + Date.now();
           state.data.projects.push({
             id: newId,
+            ownerEmail: state.userEmail,
             name,
-            description: desc || 'Danh sách công việc & nhiệm vụ phụ',
+            description: desc || 'Project tasks and subtasks',
+            collaborators: [...state.draftCollaborators],
             createdAt: new Date().toISOString()
           });
           state.currentView = 'project';
           state.selectedProjectId = newId;
-          showToast('Đã tạo Project mới!', 'success');
+          showToast('Project created.', 'success');
         }
 
         closeProjectModal();
@@ -2703,8 +3203,13 @@
       }
 
       async function deleteProject(projectId) {
+        const proj = state.data.projects.find((p) => p.id === projectId);
+        if (!canEditProject(proj)) {
+          showToast('This project is View Only for your account.', 'error');
+          return;
+        }
         if (state.data.projects.length <= 1) {
-          showToast('Cần giữ lại ít nhất 1 Project trong tài khoản.', 'error');
+          showToast('At least one project must remain.', 'error');
           return;
         }
         state.data.projects = state.data.projects.filter((p) => p.id !== projectId);
@@ -2718,7 +3223,159 @@
         state.selectedProjectId = fallbackId;
         await persistUserData();
         renderAll();
-        showToast('Đã xóa Project và chuyển các task sang danh sách còn lại.', 'info');
+        showToast('Project deleted.', 'info');
+      }
+
+      // Settings Modal & Excel (.xlsx) Export/Import
+      function openSettingsModal() {
+        applyThemeMode(getSavedThemeMode());
+        updateNotificationUI();
+        const modal = document.getElementById('settings-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeSettingsModal() {
+        const modal = document.getElementById('settings-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function exportBackupToExcel() {
+        if (!state.data || typeof XLSX === 'undefined') {
+          showToast('Excel exporter is unavailable.', 'error');
+          return;
+        }
+
+        const projectRows = state.data.projects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          description: p.description || '',
+          ownerEmail: p.ownerEmail || state.userEmail,
+          collaboratorsJSON: JSON.stringify(p.collaborators || []),
+          createdAt: p.createdAt || ''
+        }));
+
+        const taskRows = state.data.tasks.map((t) => ({
+          id: t.id,
+          projectId: t.projectId,
+          title: t.title,
+          notes: t.notes || '',
+          completed: Boolean(t.completed),
+          hasDate: Boolean(t.hasDate),
+          dueDate: t.dueDate || '',
+          hasTime: Boolean(t.hasTime),
+          dueTime: t.dueTime || '',
+          urgent: Boolean(t.urgent),
+          repeatType: t.repeatType || 'none',
+          customRepeatInterval: t.customRepeat?.interval || 1,
+          customRepeatUnit: t.customRepeat?.unit || 'day',
+          earlyReminder: t.earlyReminder || 'none',
+          tags: (t.tags || []).join(', '),
+          subtasksJSON: JSON.stringify(t.subtasks || []),
+          flagged: Boolean(t.flagged),
+          priority: t.priority || 'none',
+          hasLocation: Boolean(t.hasLocation),
+          location: t.location || '',
+          hasMessage: Boolean(t.hasMessage),
+          messageContact: t.messageContact || '',
+          image: t.image || '',
+          createdAt: t.createdAt || ''
+        }));
+
+        const wb = XLSX.utils.book_new();
+        const wsProjects = XLSX.utils.json_to_sheet(projectRows);
+        const wsTasks = XLSX.utils.json_to_sheet(taskRows);
+        XLSX.utils.book_append_sheet(wb, wsProjects, 'Projects');
+        XLSX.utils.book_append_sheet(wb, wsTasks, 'Tasks');
+
+        const fileName = `NotePro_Backup_${getTodayISO()}.xlsx`;
+        XLSX.writeFile(wb, fileName);
+        showToast(`Exported ${fileName}`, 'success');
+      }
+
+      async function importBackupFromExcel(file) {
+        if (!file || typeof XLSX === 'undefined') return;
+        try {
+          const buffer = await file.arrayBuffer();
+          const wb = XLSX.read(buffer, { type: 'array' });
+
+          const projSheet = wb.Sheets['Projects'];
+          const taskSheet = wb.Sheets['Tasks'];
+
+          const importedProjects = projSheet
+            ? XLSX.utils.sheet_to_json(projSheet).map((r, i) => {
+                let collabs = [];
+                try {
+                  collabs = r.collaboratorsJSON ? JSON.parse(r.collaboratorsJSON) : [];
+                } catch (_) {}
+                return {
+                  id: String(r.id || `proj-imp-${Date.now()}-${i}`),
+                  ownerEmail: String(r.ownerEmail || state.userEmail).toLowerCase(),
+                  name: String(r.name || `Project ${i + 1}`),
+                  description: String(r.description || ''),
+                  collaborators: Array.isArray(collabs) ? collabs : [],
+                  createdAt: String(r.createdAt || new Date().toISOString())
+                };
+              })
+            : state.data.projects;
+
+          const fallbackProjId = importedProjects[0]?.id || 'proj-daily-life';
+
+          const importedTasks = taskSheet
+            ? XLSX.utils.sheet_to_json(taskSheet).map((r, i) => {
+                let subs = [];
+                try {
+                  subs = r.subtasksJSON ? JSON.parse(r.subtasksJSON) : [];
+                } catch (_) {}
+                const tags = String(r.tags || '')
+                  .split(',')
+                  .map((s) => s.trim().replace(/^#+/, ''))
+                  .filter(Boolean);
+
+                return {
+                  id: String(r.id || `task-imp-${Date.now()}-${i}`),
+                  projectId: String(r.projectId || fallbackProjId),
+                  title: String(r.title || `Task ${i + 1}`),
+                  notes: String(r.notes || ''),
+                  completed: r.completed === true || String(r.completed).toLowerCase() === 'true',
+                  hasDate: r.hasDate === true || String(r.hasDate).toLowerCase() === 'true' || Boolean(r.dueDate),
+                  dueDate: String(r.dueDate || ''),
+                  hasTime: r.hasTime === true || String(r.hasTime).toLowerCase() === 'true',
+                  dueTime: String(r.dueTime || ''),
+                  urgent: r.urgent === true || String(r.urgent).toLowerCase() === 'true',
+                  repeatType: String(r.repeatType || 'none'),
+                  customRepeat: {
+                    interval: Math.max(1, Number(r.customRepeatInterval) || 1),
+                    unit: String(r.customRepeatUnit || 'day')
+                  },
+                  earlyReminder: String(r.earlyReminder || 'none'),
+                  tags,
+                  subtasks: Array.isArray(subs) ? subs : [],
+                  flagged: r.flagged === true || String(r.flagged).toLowerCase() === 'true',
+                  priority: String(r.priority || 'none'),
+                  hasLocation: r.hasLocation === true || String(r.hasLocation).toLowerCase() === 'true',
+                  location: String(r.location || ''),
+                  hasMessage: r.hasMessage === true || String(r.hasMessage).toLowerCase() === 'true',
+                  messageContact: String(r.messageContact || ''),
+                  image: String(r.image || ''),
+                  createdAt: String(r.createdAt || new Date().toISOString())
+                };
+              })
+            : state.data.tasks;
+
+          state.data.projects = importedProjects.length > 0 ? importedProjects : state.data.projects;
+          state.data.tasks = importedTasks;
+          state.selectedProjectId = state.data.projects[0]?.id || null;
+
+          await persistUserData();
+          renderAll();
+          closeSettingsModal();
+          showToast('Imported Excel backup successfully.', 'success');
+        } catch (err) {
+          console.error('Excel import error:', err);
+          showToast('Failed to parse .xlsx file.', 'error');
+        }
       }
 
       function openMobileSidebar() {
@@ -2741,45 +3398,56 @@
       }
 
       function bindEvents() {
-        document.getElementById('email-auth-form').addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const email = document.getElementById('auth-email').value;
-          const password = document.getElementById('auth-password').value;
-          const isRegister = document.getElementById('auth-register-mode').checked;
-          await handleLogin(email, password, isRegister);
+        document.getElementById('toggle-auth-mode-btn').addEventListener('click', () => {
+          setAuthRegisterMode(!state.isRegisterMode);
         });
 
-        document.getElementById('demo-quick-login-btn').addEventListener('click', async () => {
-          await handleLogin('minh.anh@iosmail.vn', '123456', false);
+        document.getElementById('email-auth-form').addEventListener('submit', handleAuthSubmit);
+        document.getElementById('logout-btn').addEventListener('click', handleSignOut);
+
+        ['sidebar-settings-gear-btn', 'desktop-settings-gear-btn', 'mobile-settings-btn'].forEach((id) => {
+          document.getElementById(id)?.addEventListener('click', () => {
+            closeMobileSidebar();
+            openSettingsModal();
+          });
         });
 
-        document.getElementById('toggle-firebase-config-btn').addEventListener('click', () => {
-          const panel = document.getElementById('firebase-config-panel');
-          panel.classList.toggle('hidden');
-          const saved = localStorage.getItem(CUSTOM_FB_KEY);
-          if (saved) document.getElementById('firebase-config-input').value = saved;
+        document.getElementById('close-settings-modal-btn').addEventListener('click', closeSettingsModal);
+        document.getElementById('settings-notif-toggle').addEventListener('change', (e) => {
+          handleNotificationToggleChange(e.target.checked);
         });
 
-        document.getElementById('save-firebase-config-btn').addEventListener('click', async () => {
-          const val = document.getElementById('firebase-config-input').value.trim();
-          try {
-            JSON.parse(val);
-            localStorage.setItem(CUSTOM_FB_KEY, val);
-            await tryInitCustomFirebase();
-            showToast('Đã lưu cấu hình Firebase!', 'success');
-          } catch {
-            showToast('JSON firebaseConfig không hợp lệ.', 'error');
+        document.getElementById('send-test-notif-btn').addEventListener('click', async () => {
+          if (!('Notification' in window)) {
+            showToast('Notifications not supported.', 'error');
+            return;
+          }
+          if (Notification.permission === 'default') {
+            const p = await Notification.requestPermission();
+            if (p !== 'granted') {
+              showToast('Notification permission denied.', 'error');
+              return;
+            }
+          }
+          if (Notification.permission !== 'granted') {
+            showToast('Please allow notifications in browser settings.', 'error');
+            return;
+          }
+          await registerServiceWorker();
+          setNotificationsEnabled(true);
+          updateNotificationUI();
+          await triggerDeviceNotification('NotePro Test Alert', 'Background notification delivery is working.');
+          showToast('Test notification sent.', 'success');
+        });
+
+        document.getElementById('export-excel-btn').addEventListener('click', exportBackupToExcel);
+        document.getElementById('import-excel-input').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (file) {
+            await importBackupFromExcel(file);
+            e.target.value = '';
           }
         });
-
-        document.getElementById('clear-firebase-config-btn').addEventListener('click', async () => {
-          localStorage.removeItem(CUSTOM_FB_KEY);
-          document.getElementById('firebase-config-input').value = '';
-          await tryInitCustomFirebase();
-          showToast('Đã chuyển về chế độ Email Cloud mặc định.', 'info');
-        });
-
-        document.getElementById('logout-btn').addEventListener('click', handleLogout);
 
         document.getElementById('mobile-menu-btn').addEventListener('click', openMobileSidebar);
         document.getElementById('sidebar-backdrop').addEventListener('click', closeMobileSidebar);
@@ -2812,7 +3480,7 @@
           });
         });
 
-        // Task Detail Modal Controls
+        // Task Detail Modal Events
         document.getElementById('close-task-modal-btn').addEventListener('click', closeTaskDetailModal);
         document.getElementById('confirm-task-modal-btn').addEventListener('click', saveTaskFromDetailModal);
 
@@ -2842,12 +3510,9 @@
           renderMiniCalendar();
         });
 
-        // Repeat popover & custom repeat controls
         document.getElementById('detail-repeat-trigger').addEventListener('click', openRepeatPopover);
         document.getElementById('repeat-popover-backdrop').addEventListener('click', (e) => {
-          if (e.target.id === 'repeat-popover-backdrop') {
-            closeRepeatPopover();
-          }
+          if (e.target.id === 'repeat-popover-backdrop') closeRepeatPopover();
         });
         document.getElementById('detail-custom-repeat-interval').addEventListener('input', updateRepeatUI);
         document.getElementById('detail-custom-repeat-unit').addEventListener('change', updateRepeatUI);
@@ -2914,7 +3579,7 @@
           const file = e.target.files?.[0];
           if (!file) return;
           if (file.size > 2 * 1024 * 1024) {
-            showToast('Vui lòng chọn ảnh nhỏ hơn 2MB để lưu mượt mà.', 'error');
+            showToast('Please select an image smaller than 2MB.', 'error');
             return;
           }
           const reader = new FileReader();
@@ -2937,19 +3602,48 @@
           closeTaskDetailModal();
           await persistUserData();
           renderAll();
-          showToast('Đã xóa lời nhắc.', 'info');
+          showToast('Task deleted.', 'info');
         });
 
-        // Project Modal Controls
+        // Project Modal & Collaborators
         document.getElementById('close-project-modal-btn').addEventListener('click', closeProjectModal);
         document.getElementById('cancel-project-modal-btn').addEventListener('click', closeProjectModal);
         document.getElementById('save-project-modal-btn').addEventListener('click', saveProjectFromModal);
+
+        document.getElementById('add-collaborator-btn').addEventListener('click', () => {
+          const emailInput = document.getElementById('collaborator-email-input');
+          const roleSelect = document.getElementById('collaborator-role-select');
+          const email = emailInput.value.trim().toLowerCase();
+          const role = roleSelect.value === 'edit' ? 'edit' : 'view';
+
+          if (!email || !email.includes('@')) {
+            showToast('Enter a valid collaborator email.', 'error');
+            return;
+          }
+          if (email === state.userEmail) {
+            showToast('You are already the project owner.', 'info');
+            return;
+          }
+
+          const existingIdx = state.draftCollaborators.findIndex((c) => c.email === email);
+          if (existingIdx !== -1) {
+            state.draftCollaborators[existingIdx].role = role;
+          } else {
+            state.draftCollaborators.push({ email, role });
+          }
+
+          emailInput.value = '';
+          renderDraftCollaborators();
+        });
       }
 
       window.addEventListener('DOMContentLoaded', async () => {
         mountThemeSwitchers();
         bindEvents();
-        await tryInitCustomFirebase();
+        await registerServiceWorker();
+        updateNotificationUI();
+
+        setInterval(checkDueRemindersForNotifications, 60000);
 
         try {
           const rawSession = localStorage.getItem(SESSION_KEY);
@@ -2959,7 +3653,6 @@
               state.userEmail = parsed.email.toLowerCase();
               await loadUserData(state.userEmail);
               enterAppView();
-              return;
             }
           }
         } catch (err) {
