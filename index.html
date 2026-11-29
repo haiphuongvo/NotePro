@@ -132,6 +132,14 @@
     let localMode = false;
     let reminderTimer = null;
 
+    // Kanban mặc định thu gọn cả 3 cột để người dùng tự mở cột cần xem
+    let expandedKanbanCols = {
+      "To Do": false,
+      "In Progress": false,
+      "Done": false
+    };
+
+    let editingProjectId = null;
     let editingMilestoneId = null;
     let editingTaskId = null;
 
@@ -152,11 +160,55 @@
       window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
     };
 
+    // Chuyển đổi ngày giờ sang định dạng hh:mm dd/mm/yyyy
+    function formatDateTimeDisplay(raw) {
+      if (!raw) return "";
+      const str = String(raw).trim();
+      const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+      if (isoMatch) {
+        const [, yyyy, mm, dd, hh = "00", min = "00"] = isoMatch;
+        return `${hh}:${min} ${dd}/${mm}/${yyyy}`;
+      }
+      const dmyMatch = str.match(/^(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (dmyMatch) return str;
+      const d = new Date(str);
+      if (!Number.isNaN(d.getTime())) {
+        const hh = String(d.getHours()).padStart(2, "0");
+        const min = String(d.getMinutes()).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const yyyy = d.getFullYear();
+        return `${hh}:${min} ${dd}/${mm}/${yyyy}`;
+      }
+      return str;
+    }
+
+    // Chuyển hh:mm dd/mm/yyyy hoặc yyyy-mm-ddThh:mm về ISO local để tính giờ nhắc chuẩn xác
+    function parseDateTimeToIsoLocal(raw) {
+      if (!raw) return "";
+      const str = String(raw).trim();
+      const dmyMatch = str.match(/^(\d{1,2}):(\d{2})\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (dmyMatch) {
+        const hh = String(dmyMatch[1]).padStart(2, "0");
+        const min = String(dmyMatch[2]).padStart(2, "0");
+        const dd = String(dmyMatch[3]).padStart(2, "0");
+        const mm = String(dmyMatch[4]).padStart(2, "0");
+        const yyyy = dmyMatch[5];
+        return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+      }
+      const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+      if (isoMatch) {
+        const [, yyyy, mm, dd, hh = "00", min = "00"] = isoMatch;
+        return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+      }
+      return str;
+    }
+
     const updateSyncBadge = () => {
       const badge = document.getElementById("syncStatusBadge");
       if (!badge) return;
       if (!localMode && currentUser && db) {
-        badge.textContent = "Cloud Synced · Firebase";
+        badge.textContent = "Synced";
         badge.className = "text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0";
       } else {
         badge.textContent = "Local Only";
@@ -204,19 +256,19 @@
       document.querySelectorAll(".color-dropdown-menu").forEach(m => m.classList.add("hidden"));
     });
 
-    // Nhấn Enter / xuống dòng trên điện thoại để nhảy sang ô nhập tiếp theo
+    // Nhấn Enter tự động chuyển sang trường nhập tiếp theo
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
       const target = e.target;
       if (!target || !target.closest) return;
 
       const isInputOrSelect = target.tagName === "INPUT" || target.tagName === "SELECT";
-      const isTextareaShortcut = target.tagName === "TEXTAREA" && (e.ctrlKey || e.metaKey);
+      const isTextareaPlainEnter = target.tagName === "TEXTAREA" && !e.shiftKey && !e.ctrlKey && !e.metaKey;
 
-      if (!isInputOrSelect && !isTextareaShortcut) return;
+      if (!isInputOrSelect && !isTextareaPlainEnter) return;
       if (target.type === "button" || target.type === "submit") return;
 
-      const container = target.closest("#authScreen, #projectModal, #milestoneModal, #taskModal, #shareModal, #settingsModal, aside") || document;
+      const container = target.closest("#authScreen, #projectModal, #milestoneModal, #taskModal, #settingsModal, aside") || document;
       const focusables = Array.from(
         container.querySelectorAll('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])')
       ).filter(el => el.offsetParent !== null);
@@ -437,7 +489,7 @@
             <td>${escapeHtmlCell(t.status || "To Do")}</td>
             <td>${pct}%</td>
             <td>${escapeHtmlCell(repeatLabel(t))}</td>
-            <td>${escapeHtmlCell(t.dueDate ? t.dueDate.replace("T", " ") : "")}</td>
+            <td>${escapeHtmlCell(formatDateTimeDisplay(t.dueDate))}</td>
             <td>${escapeHtmlCell(t.assigneeEmail || "")}</td>
             <td>${escapeHtmlCell(chkSummary)}</td>
             <td>${escapeHtmlCell(t.description || "")}</td>
@@ -717,7 +769,9 @@
     async function dbUpdate(path, value) {
       if (localMode || !db) {
         const parts = path.split("/");
-        if (parts[0] === "milestones" && parts[1] && milestones[parts[1]]) {
+        if (parts[0] === "projects" && parts[1] && projects[parts[1]]) {
+          projects[parts[1]] = { ...projects[parts[1]], ...value };
+        } else if (parts[0] === "milestones" && parts[1] && milestones[parts[1]]) {
           milestones[parts[1]] = { ...milestones[parts[1]], ...value };
         } else if (parts[0] === "tasks" && parts[1] && tasks[parts[1]]) {
           tasks[parts[1]] = { ...tasks[parts[1]], ...value };
@@ -763,7 +817,7 @@
           title: t.title || "Task",
           status: t.status || "To Do",
           progress: calcTaskProgress(t),
-          dueDate: t.dueDate || "",
+          dueDate: parseDateTimeToIsoLocal(t.dueDate),
           leadMinutes: Number(t.leadMinutes) || 0,
           repeat: t.repeat || "none",
           repeatEveryValue: Number(t.repeatEveryValue ?? t.repeatEveryDays) || 1,
@@ -808,11 +862,11 @@
         badge.textContent = "Active";
         badge.className = "text-[11px] font-semibold text-emerald-700";
       } else if (p === "denied") {
-        badge.textContent = "Blocked (check site settings)";
+        badge.textContent = "Blocked";
         badge.className = "text-[11px] font-semibold text-red-600";
       } else {
-        badge.textContent = "Pending Permission";
-        badge.className = "text-[11px] font-semibold text-amber-700";
+        badge.textContent = "";
+        badge.className = "hidden";
       }
     }
 
@@ -854,23 +908,6 @@
       }
     };
 
-    window.sendTestNotificationNow = async () => {
-      if (!("Notification" in window)) {
-        return showToast("Trình duyệt này không hỗ trợ Notification.", true);
-      }
-      if (Notification.permission === "default") {
-        const perm = await Notification.requestPermission();
-        updatePushStatusBadge();
-        if (perm !== "granted") {
-          return showToast("Chưa cấp quyền thông báo.", true);
-        }
-      } else if (Notification.permission === "denied") {
-        return showToast("Thông báo đang bị chặn trong cài đặt trình duyệt.", true);
-      }
-      await initBackgroundNotifications();
-      await triggerSystemNotification("NotePro Test", "Thông báo thử nghiệm trên điện thoại đang hoạt động.", "notepro_test_" + Date.now());
-    };
-
     async function initBackgroundNotifications() {
       updatePushStatusBadge();
       if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
@@ -910,7 +947,8 @@
           const pct = calcTaskProgress(t);
           if (pct === 100 || t.status === "Done") continue;
           const leadMs = Math.max(0, Number(t.leadMinutes) || 0) * 60 * 1000;
-          const dueMs = t.dueDate ? new Date(t.dueDate).getTime() : null;
+          const isoDue = parseDateTimeToIsoLocal(t.dueDate);
+          const dueMs = isoDue ? new Date(isoDue).getTime() : null;
           const lastNotified = Number(t.lastNotifiedAt) || 0;
           const repeat = t.repeat || "none";
           const intervalMs = getRepeatIntervalMs(t);
@@ -1125,26 +1163,56 @@
       })).filter(c => c.text);
     };
 
-    // --- 1. PROJECT ---
-    window.openProjectModal = () => {
-      document.getElementById("modalProjectName").value = "";
-      document.getElementById("projOptMilestoneTitle").value = "";
-      document.getElementById("projOptMilestoneDue").value = "";
-      document.getElementById("projOptTaskTitle").value = "";
-      document.getElementById("projOptTaskPriority").value = "Medium";
-      document.getElementById("projOptTaskStatus").value = "To Do";
-      document.getElementById("projOptTaskRepeat").value = "none";
-      document.getElementById("projOptTaskRepeatValue").value = "3";
-      document.getElementById("projOptTaskRepeatUnit").value = "day";
-      toggleCustomRepeatInput("projOptTaskRepeat", "projOptCustomRepeatWrap");
-      document.getElementById("projOptTaskDue").value = "";
-      document.getElementById("projOptChecklistList").innerHTML = "";
-      addInlineChecklistRow("projOptChecklistList");
+    // --- 1. PROJECT (Create + Edit + Share bên trong Edit) ---
+    function renderEditProjectShareSection(projId) {
+      const box = document.getElementById("projectShareSection");
+      if (!box) return;
+      const p = projects[projId];
+      if (!projId || !p || p.ownerUid !== currentUser?.uid || localMode) {
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+      renderShareMembersList(projId);
+    }
+
+    window.openProjectModal = (projId = null) => {
+      editingProjectId = projId;
+      const isEditing = Boolean(projId && projects[projId]);
+
+      document.getElementById("projectModalTitle").textContent = isEditing ? "Edit Project" : "Add Project";
+      document.getElementById("projectSaveBtn").textContent = isEditing ? "Save Project" : "Add Project";
+      document.getElementById("modalProjectName").value = isEditing ? (projects[projId].name || "") : "";
+
+      const extras = document.getElementById("projectCreateExtras");
+      if (isEditing) {
+        extras.classList.add("hidden");
+        document.getElementById("shareEmailInput").value = "";
+        document.getElementById("shareRoleSelect").value = "view";
+        renderEditProjectShareSection(projId);
+      } else {
+        extras.classList.remove("hidden");
+        document.getElementById("projectShareSection").classList.add("hidden");
+        document.getElementById("projOptMilestoneTitle").value = "";
+        document.getElementById("projOptMilestoneDue").value = "";
+        document.getElementById("projOptTaskTitle").value = "";
+        document.getElementById("projOptTaskPriority").value = "Medium";
+        document.getElementById("projOptTaskStatus").value = "To Do";
+        document.getElementById("projOptTaskRepeat").value = "none";
+        document.getElementById("projOptTaskRepeatValue").value = "3";
+        document.getElementById("projOptTaskRepeatUnit").value = "day";
+        toggleCustomRepeatInput("projOptTaskRepeat", "projOptCustomRepeatWrap");
+        document.getElementById("projOptTaskDue").value = "";
+        document.getElementById("projOptChecklistList").innerHTML = "";
+        addInlineChecklistRow("projOptChecklistList");
+      }
+
       document.getElementById("projectModal").classList.remove("hidden");
       document.getElementById("modalProjectName").focus();
     };
 
     window.closeProjectModal = () => {
+      editingProjectId = null;
       document.getElementById("projectModal").classList.add("hidden");
     };
 
@@ -1153,18 +1221,30 @@
       if (!name) return showToast("Please enter a Project name.", true);
       if (!currentUser) return showToast("Please sign in first.", true);
 
-      const optMsTitle = document.getElementById("projOptMilestoneTitle").value.trim();
-      const optMsDue = document.getElementById("projOptMilestoneDue").value;
-      const optTaskTitle = document.getElementById("projOptTaskTitle").value.trim();
-      const optTaskPriority = document.getElementById("projOptTaskPriority").value;
-      const optTaskStatus = document.getElementById("projOptTaskStatus").value;
-      const optTaskRepeat = document.getElementById("projOptTaskRepeat").value;
-      const optTaskRepeatValue = Math.max(1, Number(document.getElementById("projOptTaskRepeatValue").value) || 1);
-      const optTaskRepeatUnit = document.getElementById("projOptTaskRepeatUnit").value || "day";
-      const optTaskDue = document.getElementById("projOptTaskDue").value;
-      const optChecklist = collectInlineChecklist("projOptChecklistList");
-
       try {
+        if (editingProjectId && projects[editingProjectId]) {
+          if (!canEditProject(editingProjectId)) {
+            return showToast("No edit permission for this Project.", true);
+          }
+          await dbUpdate(`projects/${editingProjectId}`, { name, updatedAt: Date.now() });
+          closeProjectModal();
+          renderProjects();
+          renderAll();
+          showToast(`Updated Project "${name}".`);
+          return;
+        }
+
+        const optMsTitle = document.getElementById("projOptMilestoneTitle").value.trim();
+        const optMsDue = formatDateTimeDisplay(document.getElementById("projOptMilestoneDue").value);
+        const optTaskTitle = document.getElementById("projOptTaskTitle").value.trim();
+        const optTaskPriority = document.getElementById("projOptTaskPriority").value;
+        const optTaskStatus = document.getElementById("projOptTaskStatus").value;
+        const optTaskRepeat = document.getElementById("projOptTaskRepeat").value;
+        const optTaskRepeatValue = Math.max(1, Number(document.getElementById("projOptTaskRepeatValue").value) || 1);
+        const optTaskRepeatUnit = document.getElementById("projOptTaskRepeatUnit").value || "day";
+        const optTaskDue = formatDateTimeDisplay(document.getElementById("projOptTaskDue").value);
+        const optChecklist = collectInlineChecklist("projOptChecklistList");
+
         const projId = createNewId("projects");
         await dbSet(`projects/${projId}`, {
           name,
@@ -1201,7 +1281,7 @@
             repeatEveryUnit: optTaskRepeatUnit,
             dueDate: optTaskDue,
             description: "",
-            leadMinutes: 30,
+            leadMinutes: 0,
             assigneeEmail: currentUser.email.toLowerCase(),
             checklist: optChecklist,
             lastNotifiedAt: 0,
@@ -1277,30 +1357,13 @@
       }
     };
 
-    window.openShareModal = (projId) => {
-      const p = projects[projId];
-      if (!p || p.ownerUid !== currentUser.uid) {
-        return showToast("Only the Project owner can share.", true);
-      }
-      document.getElementById("shareProjId").value = projId;
-      document.getElementById("shareProjTitle").textContent = `Share Project: ${p.name}`;
-      document.getElementById("shareEmailInput").value = "";
-      document.getElementById("shareRoleSelect").value = "view";
-      renderShareMembersList(projId);
-      document.getElementById("shareModal").classList.remove("hidden");
-    };
-
-    window.closeShareModal = () => {
-      document.getElementById("shareModal").classList.add("hidden");
-    };
-
     function renderShareMembersList(projId) {
       const p = projects[projId];
       const list = document.getElementById("shareMembersList");
-      if (!p) return;
+      if (!p || !list) return;
       const members = Object.entries(p.members || {});
       list.innerHTML = members.map(([key, m]) => `
-        <div class="flex items-center justify-between text-xs bg-slate-50 border rounded px-2.5 py-1.5">
+        <div class="flex items-center justify-between text-xs bg-white border rounded px-2.5 py-1.5">
           <span>${m.email} <strong class="ml-1 uppercase text-blue-600">[${m.role}]</strong></span>
           ${m.email !== p.ownerEmail ? `<button onclick="removeMember('${projId}', '${key}')" class="text-red-600 hover:underline">Remove</button>` : `<span class="text-slate-400">Owner</span>`}
         </div>
@@ -1308,7 +1371,8 @@
     }
 
     window.addProjectMember = async () => {
-      const projId = document.getElementById("shareProjId").value;
+      const projId = editingProjectId;
+      if (!projId) return;
       const email = document.getElementById("shareEmailInput").value.trim().toLowerCase();
       const role = document.getElementById("shareRoleSelect").value === "edit" ? "edit" : "view";
       if (!email || !email.includes("@")) return showToast("Enter a valid email.", true);
@@ -1343,6 +1407,11 @@
       if (mode !== "calendar") {
         selectedCalendarDay = null;
       }
+      renderAll();
+    };
+
+    window.toggleKanbanCol = (statusKey) => {
+      expandedKanbanCols[statusKey] = !expandedKanbanCols[statusKey];
       renderAll();
     };
 
@@ -1383,7 +1452,7 @@
         const m = milestones[milestoneId];
         sel.value = m.projectId || editableProjIds[0];
         document.getElementById("milestoneTitle").value = m.title || "";
-        document.getElementById("milestoneDue").value = m.dueDate || "";
+        document.getElementById("milestoneDue").value = formatDateTimeDisplay(m.dueDate);
         document.getElementById("milestoneDesc").value = m.description || "";
         document.getElementById("msInlineExtras").classList.add("hidden");
       } else {
@@ -1407,7 +1476,7 @@
     window.saveMilestone = async () => {
       const projectId = document.getElementById("milestoneProjectId").value;
       const title = document.getElementById("milestoneTitle").value.trim();
-      const dueDate = document.getElementById("milestoneDue").value;
+      const dueDate = formatDateTimeDisplay(document.getElementById("milestoneDue").value.trim());
       const description = document.getElementById("milestoneDesc").value.trim();
       if (!title) return showToast("Please enter a Milestone title.", true);
       if (!canEditProject(projectId)) return showToast("No edit permission for this Project.", true);
@@ -1429,7 +1498,7 @@
           const optTaskRepeat = document.getElementById("msOptTaskRepeat").value;
           const optTaskRepeatValue = Math.max(1, Number(document.getElementById("msOptTaskRepeatValue").value) || 1);
           const optTaskRepeatUnit = document.getElementById("msOptTaskRepeatUnit").value || "day";
-          const optTaskDue = document.getElementById("msOptTaskDue").value;
+          const optTaskDue = formatDateTimeDisplay(document.getElementById("msOptTaskDue").value.trim());
           const optChecklist = collectInlineChecklist("msOptChecklistList");
 
           if (optTaskTitle || optChecklist.length > 0) {
@@ -1445,7 +1514,7 @@
               repeatEveryUnit: optTaskRepeatUnit,
               dueDate: optTaskDue,
               description: "",
-              leadMinutes: 30,
+              leadMinutes: 0,
               assigneeEmail: currentUser.email.toLowerCase(),
               checklist: optChecklist,
               lastNotifiedAt: 0,
@@ -1529,8 +1598,8 @@
         document.getElementById("taskRepeatValue").value = t.repeatEveryValue ?? t.repeatEveryDays ?? 3;
         document.getElementById("taskRepeatUnit").value = t.repeatEveryUnit || "day";
         toggleCustomRepeatInput("taskRepeat", "taskCustomRepeatWrap");
-        document.getElementById("taskDue").value = t.dueDate || "";
-        document.getElementById("taskLeadMinutes").value = t.leadMinutes ?? 30;
+        document.getElementById("taskDue").value = formatDateTimeDisplay(t.dueDate);
+        document.getElementById("taskLeadMinutes").value = t.leadMinutes ?? 0;
         document.getElementById("taskAssignee").value = t.assigneeEmail || currentUser.email;
         document.getElementById("taskUrl").value = t.url || "";
         document.getElementById("taskDesc").value = t.description || "";
@@ -1555,7 +1624,7 @@
         document.getElementById("taskRepeatUnit").value = "day";
         toggleCustomRepeatInput("taskRepeat", "taskCustomRepeatWrap");
         document.getElementById("taskDue").value = "";
-        document.getElementById("taskLeadMinutes").value = 30;
+        document.getElementById("taskLeadMinutes").value = 0;
         document.getElementById("taskAssignee").value = currentUser.email;
         document.getElementById("taskUrl").value = "";
         document.getElementById("taskDesc").value = "";
@@ -1605,7 +1674,7 @@
           repeat,
           repeatEveryValue,
           repeatEveryUnit,
-          dueDate: document.getElementById("taskDue").value,
+          dueDate: formatDateTimeDisplay(document.getElementById("taskDue").value.trim()),
           leadMinutes: Math.max(0, Number(document.getElementById("taskLeadMinutes").value) || 0),
           assigneeEmail: document.getElementById("taskAssignee").value.trim().toLowerCase() || currentUser.email,
           url: document.getElementById("taskUrl").value.trim(),
@@ -1704,6 +1773,7 @@
         const isOwner = p.ownerUid === currentUser.uid;
         const role = isOwner ? "Owner" : (p.members?.[encodeKey(currentUser.email)]?.role || "view");
         const isActive = activeProjectId === id;
+        const canEdit = canEditProject(id);
         const row = document.createElement("div");
         row.className = `px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm shrink-0 md:shrink ${isActive ? 'bg-blue-600 text-white' : 'bg-white md:bg-transparent border md:border-0 hover:bg-slate-200 text-slate-800'}`;
         row.innerHTML = `
@@ -1711,12 +1781,18 @@
             <button onclick="selectProject('${id}')" class="truncate text-left flex-1 font-medium max-w-[120px] sm:max-w-none">
               ${p.name} <span class="hidden sm:inline text-xs opacity-75">(${role})</span>
             </button>
-            ${(isOwner && !localMode) ? `<button onclick="openShareModal('${id}')" class="text-[11px] sm:text-xs underline opacity-90 shrink-0">Share</button>` : ""}
+            ${canEdit ? `<button onclick="openProjectModal('${id}')" class="text-[11px] sm:text-xs underline opacity-90 shrink-0">Edit</button>` : ""}
             ${canDeleteProject(id) ? `<button onclick="deleteProject('${id}')" title="Delete Project" class="text-[11px] sm:text-xs font-medium shrink-0 px-1.5 py-0.5 rounded ${isActive ? 'bg-red-500/30 text-white hover:bg-red-500/50' : 'text-red-600 hover:bg-red-100'}">Del</button>` : ""}
           </div>
         `;
         list.appendChild(row);
       });
+    }
+
+    function extractDayStr(rawDue) {
+      if (!rawDue) return "";
+      const iso = parseDateTimeToIsoLocal(rawDue);
+      return iso ? iso.slice(0, 10) : "";
     }
 
     function getLocalTodayStr() {
@@ -1751,7 +1827,7 @@
         const pTasks = Object.values(tasks).filter(t => t.projectId === id);
         const doneTasks = pTasks.filter(t => t.status === "Done" || calcTaskProgress(t) === 100).length;
         const scheduledDays = Array.from(new Set(
-          pTasks.map(t => t.dueDate ? t.dueDate.slice(0, 10) : "").filter(Boolean)
+          pTasks.map(t => extractDayStr(t.dueDate)).filter(Boolean)
         )).sort();
 
         return `
@@ -1809,6 +1885,7 @@
         .map(([id, t]) => ({ id, ...t, progress: calcTaskProgress(t) }));
     }
 
+    // Chỉ hiển thị những thông tin có dữ liệu trên thẻ Task
     function renderTaskCard(t) {
       const m = milestones[t.milestoneId];
       const p = projects[t.projectId];
@@ -1817,7 +1894,17 @@
       const badgeColor = t.priority === "High"
         ? "bg-red-100 text-red-700"
         : (t.priority === "Low" ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-700");
-      const taskDay = t.dueDate ? t.dueDate.slice(0, 10) : "";
+      const taskDay = extractDayStr(t.dueDate);
+      const formattedDue = formatDateTimeDisplay(t.dueDate);
+      const checklistItems = Array.isArray(t.checklist) ? t.checklist.filter(i => i && i.text) : [];
+      const repText = repeatLabel(t);
+      const leadMins = Number(t.leadMinutes) || 0;
+
+      const metaParts = [];
+      if (formattedDue) metaParts.push(`Due: <strong>${formattedDue}</strong>`);
+      if (repText !== "Once") metaParts.push(`<strong>${repText}</strong>`);
+      if (leadMins > 0) metaParts.push(`Rem: ${leadMins}m`);
+      if (t.assigneeEmail) metaParts.push(`Assignee: <strong>${t.assigneeEmail}</strong>`);
 
       return `
         <div class="border rounded-lg p-2.5 sm:p-3 space-y-2 shadow-2xs transition-colors"
@@ -1827,12 +1914,12 @@
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-1 text-[10px] sm:text-[11px]">
                 <span class="px-1.5 py-0.5 rounded bg-white/85 font-semibold border" style="border-color:${statusCol.border};color:${statusCol.text}">Task</span>
-                <span class="px-1.5 py-0.5 rounded font-medium ${badgeColor}">${t.priority || "Medium"}</span>
+                ${t.priority ? `<span class="px-1.5 py-0.5 rounded font-medium ${badgeColor}">${t.priority}</span>` : ""}
                 <span class="px-1.5 py-0.5 rounded bg-white/85 font-semibold border" style="border-color:${statusCol.border};color:${statusCol.text}">${t.status || "To Do"}</span>
-                <span class="px-1.5 py-0.5 rounded bg-white/85 text-indigo-800 font-medium border border-indigo-200">${repeatLabel(t)}</span>
-                ${taskDay ? `<button type="button" onclick="openCalendarForDay('${taskDay}')" class="px-1.5 py-0.5 rounded bg-white/85 text-blue-800 font-semibold border border-blue-200 hover:bg-blue-50">📅 ${taskDay}</button>` : ""}
-                ${p ? `<span class="opacity-80 truncate">${p.name}</span>` : ""}
-                ${m ? `<span class="opacity-70 truncate">› ${m.title}</span>` : ""}
+                ${repText !== "Once" ? `<span class="px-1.5 py-0.5 rounded bg-white/85 text-indigo-800 font-medium border border-indigo-200">${repText}</span>` : ""}
+                ${taskDay ? `<button type="button" onclick="openCalendarForDay('${taskDay}')" class="px-1.5 py-0.5 rounded bg-white/85 text-blue-800 font-semibold border border-blue-200 hover:bg-blue-50">📅 ${formattedDue}</button>` : ""}
+                ${p?.name ? `<span class="opacity-80 truncate">${p.name}</span>` : ""}
+                ${m?.title ? `<span class="opacity-70 truncate">› ${m.title}</span>` : ""}
               </div>
               <h5 class="font-semibold text-xs sm:text-sm mt-1 break-words" style="color:${statusCol.text}">${t.title}</h5>
             </div>
@@ -1845,23 +1932,27 @@
 
           ${t.description ? `<p class="text-[11px] sm:text-xs opacity-90 break-words">${t.description}</p>` : ""}
 
-          <div class="space-y-1 pt-1.5 border-t" style="border-color:${statusCol.border}">
-            <div class="flex items-center justify-between text-[10px] sm:text-[11px] font-semibold">
-              <span>Checklist (${(t.checklist || []).filter(i => i.done).length}/${(t.checklist || []).length})</span>
-              ${editable ? `<button onclick="openTaskModal('${t.id}')" class="underline">Edit Checklist</button>` : ""}
+          ${checklistItems.length > 0 ? `
+            <div class="space-y-1 pt-1.5 border-t" style="border-color:${statusCol.border}">
+              <div class="flex items-center justify-between text-[10px] sm:text-[11px] font-semibold">
+                <span>Checklist (${checklistItems.filter(i => i.done).length}/${checklistItems.length})</span>
+                ${editable ? `<button onclick="openTaskModal('${t.id}')" class="underline">Edit Checklist</button>` : ""}
+              </div>
+              ${checklistItems.map((item, idx) => `
+                <label class="flex items-center gap-2 text-xs cursor-pointer bg-white/85 px-2 py-1 rounded border" style="border-color:${statusCol.border}">
+                  <input type="checkbox" ${item.done ? "checked" : ""} ${editable ? `onchange="toggleChecklistItem('${t.id}', ${idx})"` : "disabled"} class="accent-blue-600 shrink-0" />
+                  <span class="${item.done ? "line-through opacity-55" : "text-slate-800"} break-words">${item.text}</span>
+                </label>
+              `).join("")}
             </div>
-            ${(t.checklist || []).length > 0 ? t.checklist.map((item, idx) => `
-              <label class="flex items-center gap-2 text-xs cursor-pointer bg-white/85 px-2 py-1 rounded border" style="border-color:${statusCol.border}">
-                <input type="checkbox" ${item.done ? "checked" : ""} ${editable ? `onchange="toggleChecklistItem('${t.id}', ${idx})"` : "disabled"} class="accent-blue-600 shrink-0" />
-                <span class="${item.done ? "line-through opacity-55" : "text-slate-800"} break-words">${item.text}</span>
-              </label>
-            `).join("") : `<div class="text-[11px] opacity-70">No checklist items.</div>`}
-          </div>
+          ` : ""}
 
-          <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] sm:text-[11px] opacity-85 pt-1.5 border-t" style="border-color:${statusCol.border}">
-            <span>Due: <strong>${t.dueDate ? t.dueDate.replace("T", " ") : "None"}</strong> · <strong>${repeatLabel(t)}</strong> · Rem: ${t.leadMinutes ?? 0}m</span>
-            <span class="truncate">Assignee: <strong>${t.assigneeEmail || ""}</strong></span>
-          </div>
+          ${metaParts.length > 0 ? `
+            <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] sm:text-[11px] opacity-85 pt-1.5 border-t" style="border-color:${statusCol.border}">
+              <span>${metaParts.slice(0, 2).join(" · ")}</span>
+              ${metaParts.length > 2 ? `<span class="truncate">${metaParts.slice(2).join(" · ")}</span>` : ""}
+            </div>
+          ` : ""}
 
           <div class="flex items-center justify-between pt-0.5">
             ${t.url ? `<a href="${t.url}" target="_blank" rel="noopener noreferrer" class="text-xs underline font-medium">Open link</a>` : "<span></span>"}
@@ -1881,7 +1972,7 @@
       const todayStr = getLocalTodayStr();
       const grouped = {};
       visibleTasks.forEach(t => {
-        const day = t.dueDate ? t.dueDate.slice(0, 10) : "No due date";
+        const day = extractDayStr(t.dueDate) || "No due date";
         grouped[day] = grouped[day] || [];
         grouped[day].push(t);
       });
@@ -1930,19 +2021,19 @@
               const m = milestones[t.milestoneId];
               const editable = canEditProject(t.projectId);
               const statusCol = getTaskStatusColorObj(t.status || "To Do");
-              const timeStr = (t.dueDate && t.dueDate.includes("T")) ? t.dueDate.split("T")[1].slice(0, 5) : "";
+              const formattedDue = formatDateTimeDisplay(t.dueDate);
+              const timeStr = formattedDue ? formattedDue.split(" ")[0] : "";
               return `
                 <div class="border rounded-lg p-2 flex items-center justify-between gap-2 text-xs"
                      style="background-color:${statusCol.bg};border-color:${statusCol.border};color:${statusCol.text}">
                   <div class="min-w-0 flex-1 space-y-0.5">
                     <div class="flex items-center gap-1 text-[10px] opacity-85 leading-tight">
                       ${timeStr ? `<span class="font-bold">${timeStr}</span>` : ""}
-                      <span class="font-medium">${repeatLabel(t)}</span>
-                      <span>·</span>
-                      <span class="truncate">${p?.name || ""}</span>
+                      ${repeatLabel(t) !== "Once" ? `<span class="font-medium">${repeatLabel(t)}</span>` : ""}
+                      ${p?.name ? `<span>·</span><span class="truncate">${p.name}</span>` : ""}
                     </div>
                     <div class="font-semibold text-xs truncate leading-snug">${t.title}</div>
-                    ${m ? `<div class="text-[10px] opacity-75 truncate">Milestone: ${m.title}</div>` : ""}
+                    ${m?.title ? `<div class="text-[10px] opacity-75 truncate">Milestone: ${m.title}</div>` : ""}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <span class="text-[10px] font-bold">${t.progress}%</span>
@@ -1993,7 +2084,7 @@
           container.innerHTML = `
             ${dashboardHtml}
             <div class="bg-white border rounded-xl p-5 text-center space-y-2">
-              <p class="text-xs sm:text-sm text-slate-600">No <strong>Milestones</strong> yet. Hierarchy: <em>Project › Milestone › Task › Checklist</em>.</p>
+              <p class="text-xs sm:text-sm text-slate-600">No <strong>Milestones</strong> yet.</p>
               <button onclick="openMilestoneModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">+ Milestone</button>
             </div>
           `;
@@ -2007,7 +2098,8 @@
           const pName = projects[m.projectId]?.name || "Project";
           const editable = canEditProject(m.projectId);
           const mTasks = visibleTasks.filter(t => t.milestoneId === m.id);
-          const msDay = m.dueDate ? m.dueDate.slice(0, 10) : "";
+          const msDay = extractDayStr(m.dueDate);
+          const formattedMsDue = formatDateTimeDisplay(m.dueDate);
 
           return `
             <div class="border rounded-xl p-3 sm:p-4 shadow-sm space-y-3 transition-colors"
@@ -2017,7 +2109,7 @@
                   <div class="flex flex-wrap items-center gap-1 text-[11px]">
                     <span class="px-2 py-0.5 rounded bg-white/85 text-slate-800 font-semibold border" style="border-color:${msColor.border}">${pName}</span>
                     <span class="px-2 py-0.5 rounded bg-white/85 font-semibold border" style="border-color:${msColor.border};color:${msColor.text}">Milestone</span>
-                    ${m.dueDate ? `<button type="button" onclick="openCalendarForDay('${msDay}')" class="px-2 py-0.5 rounded bg-white/85 text-blue-800 font-semibold border border-blue-200 hover:bg-blue-50">📅 ${m.dueDate.replace("T", " ")}</button>` : ""}
+                    ${formattedMsDue ? `<button type="button" onclick="openCalendarForDay('${msDay}')" class="px-2 py-0.5 rounded bg-white/85 text-blue-800 font-semibold border border-blue-200 hover:bg-blue-50">📅 ${formattedMsDue}</button>` : ""}
                   </div>
                   <h3 class="text-sm sm:text-base font-bold break-words" style="color:${msColor.text}">${m.title}</h3>
                   ${m.description ? `<p class="text-xs opacity-85 break-words">${m.description}</p>` : ""}
@@ -2041,31 +2133,38 @@
               </div>
 
               <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-3">
-                ${mTasks.length ? mTasks.map(renderTaskCard).join("") : `<p class="text-xs opacity-75 col-span-2">No Tasks under this Milestone yet.</p>`}
+                ${mTasks.map(renderTaskCard).join("")}
               </div>
             </div>
           `;
         }).join("");
       } else if (viewMode === "kanban") {
-        container.className = "space-y-3 sm:space-y-4";
+        container.className = "space-y-2.5";
         const cols = [
           { status: "To Do", label: "1. To Do", colorKey: "todo" },
           { status: "In Progress", label: "2. In Progress", colorKey: "inProgress" },
           { status: "Done", label: "3. Done", colorKey: "done" }
         ];
-        container.innerHTML = dashboardHtml + `<div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">` + cols.map(col => {
+        container.innerHTML = dashboardHtml + `<div class="space-y-2">` + cols.map(col => {
           const items = visibleTasks.filter(t => (t.status || "To Do") === col.status);
           const c = getPastelObj(kanbanColors[col.colorKey]);
+          const isOpen = Boolean(expandedKanbanCols[col.status]);
           return `
-            <div class="border rounded-xl p-2.5 sm:p-3 space-y-2.5 min-h-[200px] md:min-h-[340px] transition-colors"
+            <div class="border rounded-xl p-2.5 transition-colors"
                  style="background-color:${c.bg};border-color:${c.border};color:${c.text}"
                  ondragover="event.preventDefault()"
                  ondrop="moveTaskStatus(event.dataTransfer.getData('text/plain'), '${col.status}')">
-              <div class="font-bold text-xs sm:text-sm flex items-center justify-between px-1">
-                <span>${col.label}</span>
-                <span class="bg-white/85 border px-2 py-0.5 rounded-full text-[11px] font-semibold" style="color:${c.text};border-color:${c.border}">${items.length}</span>
-              </div>
-              <div class="space-y-2">${items.map(renderTaskCard).join("")}</div>
+              <button type="button" onclick="toggleKanbanCol('${col.status}')" class="w-full font-bold text-xs sm:text-sm flex items-center justify-between px-1 py-0.5 text-left">
+                <span class="flex items-center gap-2">
+                  <span>${isOpen ? "▾" : "▸"}</span>
+                  <span>${col.label}</span>
+                </span>
+                <span class="flex items-center gap-2">
+                  <span class="bg-white/85 border px-2 py-0.5 rounded-full text-[11px] font-semibold" style="color:${c.text};border-color:${c.border}">${items.length}</span>
+                  <span class="text-[11px] underline font-medium">${isOpen ? "Collapse" : "Open"}</span>
+                </span>
+              </button>
+              ${isOpen ? `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-2.5 mt-2 border-t" style="border-color:${c.border}">${items.map(renderTaskCard).join("")}</div>` : ""}
             </div>
           `;
         }).join("") + `</div>`;
@@ -2147,12 +2246,12 @@
       </div>
     </header>
 
+    <div class="bg-white border-b px-3 sm:px-4 py-1.5 text-[11px] text-slate-600 font-medium">
+      Project › Milestone › Task › Checklist
+    </div>
+
     <div class="flex-1 grid grid-cols-1 md:grid-cols-4">
       <aside class="bg-slate-100 border-b md:border-b-0 md:border-r p-2.5 sm:p-4 space-y-2 sm:space-y-3.5 min-w-0">
-        <div class="text-[11px] text-slate-500 bg-white border rounded-xl p-2.5 space-y-1">
-          <div class="font-semibold text-slate-700">Hierarchy:</div>
-          <div class="text-slate-600 font-medium">Project › Milestone › Task › Checklist</div>
-        </div>
         <div class="font-semibold text-xs sm:text-sm text-slate-800">Projects</div>
         <div class="flex gap-1.5">
           <input id="newProjectName" type="text" placeholder="New project..." class="flex-1 min-w-0 bg-white border rounded-lg px-2.5 py-1 text-xs sm:text-sm" />
@@ -2178,17 +2277,14 @@
       <div class="space-y-2 bg-blue-50/70 p-3 rounded-xl border border-blue-200">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-blue-900">Phone & Home Screen Notifications</span>
-          <span id="pushPermissionStatus" class="text-[11px] font-semibold text-amber-700">Checking...</span>
+          <span id="pushPermissionStatus" class="hidden"></span>
         </div>
         <p class="text-[11px] text-slate-600">
-          Pin NotePro to your phone's Home Screen (<strong>Share → Add to Home Screen</strong> on iOS or <strong>Install App</strong> on Android), then tap below to receive reminders.
+          Pin to Home Screen: mở menu trình duyệt (<strong>⋮</strong> hoặc <strong>Share</strong>) → chọn <strong>Add to Home screen</strong>, rồi bật thông báo bên dưới.
         </p>
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick="requestPhoneNotificationsNow()" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">
             Enable Phone Notifications
-          </button>
-          <button type="button" onclick="sendTestNotificationNow()" class="px-3 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-800 font-medium">
-            Test Notification
           </button>
         </div>
       </div>
@@ -2220,40 +2316,33 @@
     </div>
   </div>
 
-  <!-- SHARE MODAL -->
-  <div id="shareModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
-    <div class="bg-white w-full max-w-md rounded-2xl p-4 sm:p-5 space-y-3 shadow-lg">
-      <h3 id="shareProjTitle" class="font-bold text-sm sm:text-base">Share Project</h3>
-      <input id="shareProjId" type="hidden" />
-      <div class="flex gap-1.5 sm:gap-2">
-        <input id="shareEmailInput" type="email" placeholder="Member email..." class="flex-1 min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm" />
-        <select id="shareRoleSelect" class="border rounded-lg px-2 py-1.5 text-xs sm:text-sm">
-          <option value="view">View</option>
-          <option value="edit">Edit</option>
-        </select>
-        <button onclick="addProjectMember()" class="bg-blue-600 text-white px-2.5 sm:px-3 rounded-lg text-xs font-medium shrink-0">Invite</button>
-      </div>
-      <div id="shareMembersList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
-      <div class="flex justify-end pt-2 border-t">
-        <button onclick="closeShareModal()" class="px-4 py-1.5 text-xs rounded-lg bg-slate-200 font-medium">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- PROJECT MODAL -->
+  <!-- PROJECT MODAL (Add + Edit + Share bên trong Edit) -->
   <div id="projectModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-2.5 sm:p-4">
     <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 space-y-2.5 max-h-[90vh] overflow-y-auto shadow-lg">
-      <h2 class="font-bold text-sm sm:text-base">Add Project</h2>
+      <h2 id="projectModalTitle" class="font-bold text-sm sm:text-base">Add Project</h2>
       <div>
         <label class="text-[11px] sm:text-xs text-slate-500 font-medium">Project Name *</label>
         <input id="modalProjectName" type="text" placeholder="Project name" class="w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5" />
       </div>
 
-      <div class="border-t pt-2.5 space-y-2 bg-slate-50 p-2.5 sm:p-3 rounded-xl">
+      <div id="projectShareSection" class="hidden border-t pt-2.5 space-y-2 bg-blue-50/50 p-2.5 sm:p-3 rounded-xl">
+        <div class="text-[11px] sm:text-xs font-semibold text-blue-900">Share Project</div>
+        <div class="flex gap-1.5 sm:gap-2">
+          <input id="shareEmailInput" type="email" placeholder="Member email..." class="flex-1 min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm bg-white" />
+          <select id="shareRoleSelect" class="border rounded-lg px-2 py-1.5 text-xs sm:text-sm bg-white">
+            <option value="view">View</option>
+            <option value="edit">Edit</option>
+          </select>
+          <button type="button" onclick="addProjectMember()" class="bg-blue-600 text-white px-2.5 sm:px-3 rounded-lg text-xs font-medium shrink-0">Share</button>
+        </div>
+        <div id="shareMembersList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+      </div>
+
+      <div id="projectCreateExtras" class="border-t pt-2.5 space-y-2 bg-slate-50 p-2.5 sm:p-3 rounded-xl">
         <div class="text-[11px] sm:text-xs font-semibold text-purple-800">Optional: Add Milestone</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
           <input id="projOptMilestoneTitle" type="text" placeholder="Milestone title" class="w-full min-w-0 border rounded-lg px-2 py-1 text-xs bg-white" />
-          <input id="projOptMilestoneDue" type="datetime-local" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs bg-white" />
+          <input id="projOptMilestoneDue" type="text" placeholder="hh:mm dd/mm/yyyy" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs bg-white" />
         </div>
 
         <div class="border-t pt-2 space-y-1.5">
@@ -2278,7 +2367,7 @@
               <option value="yearly">Yearly</option>
               <option value="custom_every">Every...</option>
             </select>
-            <input id="projOptTaskDue" type="datetime-local" class="w-full max-w-full border rounded-lg px-1.5 py-1 text-xs bg-white" />
+            <input id="projOptTaskDue" type="text" placeholder="hh:mm dd/mm/yyyy" class="w-full max-w-full border rounded-lg px-1.5 py-1 text-xs bg-white" />
           </div>
           <div id="projOptCustomRepeatWrap" class="hidden flex items-center gap-1.5 text-xs">
             <span class="text-slate-600 font-medium">Every</span>
@@ -2303,8 +2392,8 @@
       </div>
 
       <div class="flex justify-end gap-2 pt-2.5 border-t">
-        <button onclick="closeProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
-        <button onclick="saveProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Project</button>
+        <button type="button" onclick="closeProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button id="projectSaveBtn" type="button" onclick="saveProjectModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Project</button>
       </div>
     </div>
   </div>
@@ -2322,8 +2411,8 @@
         <input id="milestoneTitle" type="text" placeholder="Milestone title" class="w-full min-w-0 border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5" />
       </div>
       <div>
-        <label class="text-[11px] sm:text-xs text-slate-500">Target Date</label>
-        <input id="milestoneDue" type="datetime-local" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs sm:text-sm mt-0.5" />
+        <label class="text-[11px] sm:text-xs text-slate-500">Target Date (hh:mm dd/mm/yyyy)</label>
+        <input id="milestoneDue" type="text" placeholder="hh:mm dd/mm/yyyy" class="w-full max-w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5" />
       </div>
       <div>
         <label class="text-[11px] sm:text-xs text-slate-500">Description</label>
@@ -2352,7 +2441,7 @@
             <option value="yearly">Yearly</option>
             <option value="custom_every">Every...</option>
           </select>
-          <input id="msOptTaskDue" type="datetime-local" class="w-full max-w-full border rounded-lg px-1.5 py-1 text-xs bg-white" />
+          <input id="msOptTaskDue" type="text" placeholder="hh:mm dd/mm/yyyy" class="w-full max-w-full border rounded-lg px-1.5 py-1 text-xs bg-white" />
         </div>
         <div id="msOptCustomRepeatWrap" class="hidden flex items-center gap-1.5 text-xs">
           <span class="text-slate-600 font-medium">Every</span>
@@ -2376,8 +2465,8 @@
       </div>
 
       <div class="flex justify-end gap-2 pt-2.5 border-t">
-        <button onclick="closeMilestoneModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
-        <button onclick="saveMilestone()" class="px-3.5 py-1.5 text-xs rounded-lg bg-purple-700 text-white font-medium">Add Milestone</button>
+        <button type="button" onclick="closeMilestoneModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button type="button" onclick="saveMilestone()" class="px-3.5 py-1.5 text-xs rounded-lg bg-purple-700 text-white font-medium">Add Milestone</button>
       </div>
     </div>
   </div>
@@ -2446,12 +2535,12 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
         <div class="min-w-0">
-          <label class="text-[10px] sm:text-xs text-slate-500">Due Date</label>
-          <input id="taskDue" type="datetime-local" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs sm:text-sm mt-0.5 bg-white" />
+          <label class="text-[10px] sm:text-xs text-slate-500">Due Date (hh:mm dd/mm/yyyy)</label>
+          <input id="taskDue" type="text" placeholder="hh:mm dd/mm/yyyy" class="w-full max-w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5 bg-white" />
         </div>
         <div class="min-w-0">
           <label class="text-[10px] sm:text-xs text-slate-500">Reminder (min before)</label>
-          <input id="taskLeadMinutes" type="number" min="0" value="30" class="w-full max-w-full border rounded-lg px-2 py-1 text-xs sm:text-sm mt-0.5 bg-white" />
+          <input id="taskLeadMinutes" type="number" min="0" value="0" class="w-full max-w-full border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm mt-0.5 bg-white" />
         </div>
       </div>
 
@@ -2468,8 +2557,8 @@
       </div>
 
       <div class="flex justify-end gap-2 pt-2.5 border-t">
-        <button onclick="closeTaskModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
-        <button onclick="saveTask()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Task</button>
+        <button type="button" onclick="closeTaskModal()" class="px-3.5 py-1.5 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button type="button" onclick="saveTask()" class="px-3.5 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Task</button>
       </div>
     </div>
   </div>
