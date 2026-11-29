@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskPro v9 — Project · Milestone · Task · Checklist</title>
+  <meta name="theme-color" content="#2563eb" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+  </style>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+      sendPasswordResetEmail, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getDatabase, ref, set, push, update, remove, onValue
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import {
+      getMessaging, getToken, onMessage
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0",
+      authDomain: "note-2be68.firebaseapp.com",
+      databaseURL: "https://note-2be68-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "note-2be68",
+      storageBucket: "note-2be68.firebasestorage.app",
+      messagingSenderId: "450365825272",
+      appId: "1:450365825272:web:de2ef32a3c8ed2c1ef9b0d",
+      measurementId: "G-SG6EWGD3YK"
+    };
+    const VAPID_KEY = "BEMKMtRQysX_wZeB6mnDza0zR1cTRej6DvAFQiWJoZSlXBXsiUsTZOg3U9vxZB9tRW5eIGUVpgaJwtjqnjhZxXQ";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+    let messaging = null;
+    try { messaging = getMessaging(app); } catch (_) {}
+
+    // 15 Pastel choices for button colors & Kanban column colors
+    const PASTEL_PALETTE = [
+      { id: "pastel_sky", label: "Pastel Sky", bg: "#dbeafe", hover: "#bfdbfe", border: "#93c5fd", text: "#1e3a8a" },
+      { id: "pastel_lavender", label: "Pastel Lavender", bg: "#ede9fe", hover: "#ddd6fe", border: "#c4b5fd", text: "#4c1d95" },
+      { id: "pastel_mint", label: "Pastel Mint", bg: "#d1fae5", hover: "#a7f3d0", border: "#6ee7b7", text: "#064e3b" },
+      { id: "pastel_peach", label: "Pastel Peach", bg: "#ffedd5", hover: "#fed7aa", border: "#fdba74", text: "#7c2d12" },
+      { id: "pastel_rose", label: "Pastel Rose", bg: "#ffe4e6", hover: "#fecdd3", border: "#fda4af", text: "#881337" },
+      { id: "pastel_lemon", label: "Pastel Lemon", bg: "#fef9c3", hover: "#fef08a", border: "#fde047", text: "#713f12" },
+      { id: "pastel_teal", label: "Pastel Teal", bg: "#ccfbf1", hover: "#99f6e4", border: "#5eead4", text: "#134e4a" },
+      { id: "pastel_pink", label: "Pastel Pink", bg: "#fce7f3", hover: "#fbcfe8", border: "#f9a8d4", text: "#831843" },
+      { id: "pastel_indigo", label: "Pastel Indigo", bg: "#e0e7ff", hover: "#c7d2fe", border: "#a5b4fc", text: "#312e81" },
+      { id: "pastel_sage", label: "Pastel Sage", bg: "#dcfce7", hover: "#bbf7d0", border: "#86efac", text: "#14532d" },
+      { id: "pastel_apricot", label: "Pastel Apricot", bg: "#fae8ff", hover: "#f5d0fe", border: "#f0abfc", text: "#701a75" },
+      { id: "pastel_cyan", label: "Pastel Cyan", bg: "#cffafe", hover: "#a5f3fc", border: "#67e8f9", text: "#164e63" },
+      { id: "pastel_sand", label: "Pastel Sand", bg: "#fef3c7", hover: "#fde68a", border: "#fcd34d", text: "#78350f" },
+      { id: "pastel_periwinkle", label: "Pastel Periwinkle", bg: "#e0f2fe", hover: "#bae6fd", border: "#7dd3fc", text: "#0c4a6e" },
+      { id: "pastel_stone", label: "Pastel Stone", bg: "#f1f5f9", hover: "#e2e8f0", border: "#cbd5e1", text: "#1e293b" }
+    ];
+
+    const DEFAULT_BTN_COLORS = {
+      addProject: "pastel_stone",
+      addMilestone: "pastel_lavender",
+      addTask: "pastel_sky"
+    };
+
+    const DEFAULT_KANBAN_COLORS = {
+      todo: "pastel_sand",
+      inProgress: "pastel_sky",
+      done: "pastel_mint"
+    };
+
+    let currentUser = null;
+    let projects = {};
+    let milestones = {};
+    let tasks = {};
+    let buttonColors = { ...DEFAULT_BTN_COLORS };
+    let kanbanColors = { ...DEFAULT_KANBAN_COLORS };
+    let colorSetupDone = false;
+    let showInlineColorPickers = false;
+    let activeProjectId = "ALL";
+    let viewMode = "list";
+    let localMode = false;
+    let reminderTimer = null;
+
+    let editingMilestoneId = null;
+    let editingTaskId = null;
+
+    const LOCAL_KEY = "taskpro_v9_local_store_v1";
+
+    const encodeKey = (email) =>
+      (email || "").trim().toLowerCase().replace(/\./g, "_dot_").replace(/@/g, "_at_");
+
+    const showToast = (msg, isError = false) => {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.className = `fixed bottom-4 right-4 z-50 text-white text-sm px-4 py-3 rounded-lg shadow-lg max-w-sm ${isError ? "bg-red-700" : "bg-slate-900"}`;
+      toast.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
+    };
+
+    const getPastelObj = (colorId) =>
+      PASTEL_PALETTE.find(c => c.id === colorId) || PASTEL_PALETTE[0];
+
+    const applyButtonColors = () => {
+      const mapping = [
+        { btnId: "topBtnAddProject", key: "addProject" },
+        { btnId: "topBtnAddMilestone", key: "addMilestone" },
+        { btnId: "topBtnAddTask", key: "addTask" }
+      ];
+      mapping.forEach(({ btnId, key }) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        const c = getPastelObj(buttonColors[key]);
+        btn.style.backgroundColor = c.bg;
+        btn.style.color = c.text;
+        btn.style.borderColor = c.border;
+        btn.onmouseenter = () => { btn.style.backgroundColor = c.hover; };
+        btn.onmouseleave = () => { btn.style.backgroundColor = c.bg; };
+      });
+    };
+
+    window.toggleColorDropdownMenu = (menuId, event) => {
+      event?.stopPropagation();
+      document.querySelectorAll(".color-dropdown-menu").forEach(m => {
+        if (m.id !== menuId) m.classList.add("hidden");
+      });
+      const menu = document.getElementById(menuId);
+      if (menu) menu.classList.toggle("hidden");
+    };
+
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".color-dropdown-menu").forEach(m => m.classList.add("hidden"));
+    });
+
+    const loadLocalStore = () => {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        projects = parsed.projects || {};
+        milestones = parsed.milestones || {};
+        tasks = parsed.tasks || {};
+        if (parsed.buttonColors) buttonColors = { ...DEFAULT_BTN_COLORS, ...parsed.buttonColors };
+        if (parsed.kanbanColors) kanbanColors = { ...DEFAULT_KANBAN_COLORS, ...parsed.kanbanColors };
+        if (typeof parsed.colorSetupDone === "boolean") colorSetupDone = parsed.colorSetupDone;
+      } catch (_) {}
+    };
+
+    const saveLocalStore = () => {
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify({
+          projects, milestones, tasks, buttonColors, kanbanColors, colorSetupDone
+        }));
+      } catch (_) {}
+    };
+
+    const persistUiSettings = async () => {
+      if (localMode) {
+        saveLocalStore();
+      } else if (currentUser) {
+        try {
+          await update(ref(db, `users/${currentUser.uid}/uiSettings`), {
+            buttonColors,
+            kanbanColors,
+            colorSetupDone
+          });
+        } catch (_) {}
+      }
+    };
+
+    const syncColorPickerVisibility = () => {
+      const shouldShow = !colorSetupDone || showInlineColorPickers;
+      ["pickerAddProject", "pickerAddMilestone", "pickerAddTask"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (shouldShow) el.classList.remove("hidden");
+        else el.classList.add("hidden");
+      });
+    };
+
+    window.setButtonColor = async (btnKey, colorId) => {
+      buttonColors[btnKey] = colorId;
+      colorSetupDone = true;
+      showInlineColorPickers = false;
+      applyButtonColors();
+      renderColorPickers();
+      syncColorPickerVisibility();
+      document.querySelectorAll(".color-dropdown-menu").forEach(m => m.classList.add("hidden"));
+      await persistUiSettings();
+      const c = getPastelObj(colorId);
+      showToast(`Color set to ${c.label}. Color pickers hidden.`);
+    };
+
+    const renderPastelSwatchesHtml = (targetType, key, currentId) => {
+      return `
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${PASTEL_PALETTE.map(c => `
+            <button type="button"
+              onclick="${targetType === "btn" ? `previewSettingsBtnColor('${key}', '${c.id}')` : `previewSettingsKanbanColor('${key}', '${c.id}')`}"
+              title="${c.label}"
+              class="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[10px] font-bold transition-transform ${c.id === currentId ? "border-slate-900 scale-110" : "border-slate-300"}"
+              style="background-color:${c.bg};color:${c.text}">${c.id === currentId ? "✓" : ""}</button>
+          `).join("")}
+        </div>
+      `;
+    };
+
+    window.openSettingsModal = () => {
+      const btnWrap = document.getElementById("settingsBtnColorRows");
+      const btnItems = [
+        { key: "addProject", label: "Add Project" },
+        { key: "addMilestone", label: "Add Milestone" },
+        { key: "addTask", label: "Add Task" }
+      ];
+      btnWrap.innerHTML = btnItems.map(({ key, label }) => {
+        const cur = getPastelObj(buttonColors[key]);
+        return `
+          <div class="bg-slate-50 border rounded-xl p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-800">${label}</span>
+              <span class="px-2 py-0.5 rounded font-medium border" style="background-color:${cur.bg};color:${cur.text};border-color:${cur.border}">${cur.label}</span>
+            </div>
+            ${renderPastelSwatchesHtml("btn", key, cur.id)}
+          </div>
+        `;
+      }).join("");
+
+      const kanbanWrap = document.getElementById("settingsKanbanColorRows");
+      const kanbanItems = [
+        { key: "todo", label: "1. To Do" },
+        { key: "inProgress", label: "2. In Progress" },
+        { key: "done", label: "3. Done" }
+      ];
+      kanbanWrap.innerHTML = kanbanItems.map(({ key, label }) => {
+        const cur = getPastelObj(kanbanColors[key]);
+        return `
+          <div class="bg-slate-50 border rounded-xl p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-800">${label}</span>
+              <span class="px-2 py-0.5 rounded font-medium border" style="background-color:${cur.bg};color:${cur.text};border-color:${cur.border}">${cur.label}</span>
+            </div>
+            ${renderPastelSwatchesHtml("kanban", key, cur.id)}
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("settingsModal").classList.remove("hidden");
+    };
+
+    window.previewSettingsBtnColor = async (btnKey, colorId) => {
+      buttonColors[btnKey] = colorId;
+      colorSetupDone = true;
+      applyButtonColors();
+      renderColorPickers();
+      await persistUiSettings();
+      openSettingsModal();
+    };
+
+    window.previewSettingsKanbanColor = async (colKey, colorId) => {
+      kanbanColors[colKey] = colorId;
+      await persistUiSettings();
+      renderAll();
+      openSettingsModal();
+    };
+
+    window.resetAllColorsToDefault = async () => {
+      buttonColors = { ...DEFAULT_BTN_COLORS };
+      kanbanColors = { ...DEFAULT_KANBAN_COLORS };
+      colorSetupDone = false;
+      showInlineColorPickers = true;
+      applyButtonColors();
+      renderColorPickers();
+      syncColorPickerVisibility();
+      await persistUiSettings();
+      renderAll();
+      openSettingsModal();
+      showToast("Reset button and Kanban pastel colors to default.");
+    };
+
+    window.closeSettingsModal = () => {
+      colorSetupDone = true;
+      showInlineColorPickers = false;
+      syncColorPickerVisibility();
+      persistUiSettings();
+      document.getElementById("settingsModal").classList.add("hidden");
+    };
+
+    // --- EXCEL EXPORT (.xls) & JSON BACKUP / RESTORE INSIDE SETTINGS ---
+    const escapeHtmlCell = (val) =>
+      String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const downloadBlob = (content, mimeType, filename) => {
+      const blob = new Blob(["\ufeff" + content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    window.exportExcelBackup = () => {
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const rows = [];
+
+      Object.entries(tasks).forEach(([taskId, t]) => {
+        if (!canAccessProject(t.projectId)) return;
+        const p = projects[t.projectId];
+        const m = milestones[t.milestoneId];
+        const chkList = Array.isArray(t.checklist) ? t.checklist : [];
+        const chkSummary = chkList.map(i => `${i.done ? "[x]" : "[ ]"} ${i.text}`).join(" | ");
+        const pct = calcTaskProgress(t);
+
+        rows.push(`
+          <tr>
+            <td>${escapeHtmlCell(p?.name || "")}</td>
+            <td>${escapeHtmlCell(m?.title || "")}</td>
+            <td>${escapeHtmlCell(t.title || "")}</td>
+            <td>${escapeHtmlCell(t.priority || "Medium")}</td>
+            <td>${escapeHtmlCell(t.status || "To Do")}</td>
+            <td>${pct}%</td>
+            <td>${escapeHtmlCell(repeatLabel(t))}</td>
+            <td>${escapeHtmlCell(t.dueDate ? t.dueDate.replace("T", " ") : "")}</td>
+            <td>${escapeHtmlCell(t.assigneeEmail || "")}</td>
+            <td>${escapeHtmlCell(chkSummary)}</td>
+            <td>${escapeHtmlCell(t.description || "")}</td>
+            <td>${escapeHtmlCell(t.url || "")}</td>
+            <td>${escapeHtmlCell(taskId)}</td>
+          </tr>
+        `);
+      });
+
+      const excelHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:x="urn:schemas-microsoft-com:office:excel"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="UTF-8" />
+          <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+            <x:Name>TaskPro Backup</x:Name>
+            <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+          </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+        </head>
+        <body>
+          <table border="1">
+            <thead>
+              <tr style="background:#e2e8f0;font-weight:bold;">
+                <th>Project</th>
+                <th>Milestone</th>
+                <th>Task</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Progress</th>
+                <th>Repeat</th>
+                <th>Due Date</th>
+                <th>Assignee</th>
+                <th>Checklist</th>
+                <th>Notes</th>
+                <th>URL</th>
+                <th>Task ID</th>
+              </tr>
+            </thead>
+            <tbody>${rows.join("")}</tbody>
+          </table>
+        </body>
+        </html>
+      `;
+
+      downloadBlob(excelHtml, "application/vnd.ms-excel;charset=utf-8;", `TaskPro_Backup_${dateStr}.xls`);
+      showToast(`Exported TaskPro_Backup_${dateStr}.xls`);
+    };
+
+    window.exportJsonBackup = () => {
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const payload = {
+        version: "taskpro-v9",
+        exportedAt: new Date().toISOString(),
+        buttonColors,
+        kanbanColors,
+        colorSetupDone,
+        projects,
+        milestones,
+        tasks
+      };
+      downloadBlob(JSON.stringify(payload, null, 2), "application/json;charset=utf-8;", `TaskPro_Snapshot_${dateStr}.json`);
+      showToast(`Saved TaskPro_Snapshot_${dateStr}.json`);
+    };
+
+    window.triggerJsonRestore = () => {
+      document.getElementById("jsonRestoreInput").click();
+    };
+
+    window.handleJsonRestoreFile = async (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data || typeof data !== "object") throw new Error("Invalid backup file.");
+
+        if (data.buttonColors) buttonColors = { ...DEFAULT_BTN_COLORS, ...data.buttonColors };
+        if (data.kanbanColors) kanbanColors = { ...DEFAULT_KANBAN_COLORS, ...data.kanbanColors };
+        if (typeof data.colorSetupDone === "boolean") colorSetupDone = data.colorSetupDone;
+
+        if (data.projects && typeof data.projects === "object") projects = data.projects;
+        if (data.milestones && typeof data.milestones === "object") milestones = data.milestones;
+        if (data.tasks && typeof data.tasks === "object") tasks = data.tasks;
+
+        if (localMode) {
+          saveLocalStore();
+        } else if (currentUser) {
+          await update(ref(db, `users/${currentUser.uid}/uiSettings`), {
+            buttonColors,
+            kanbanColors,
+            colorSetupDone
+          });
+          for (const [pid, pval] of Object.entries(projects)) {
+            if (pval?.ownerUid === currentUser.uid) await set(ref(db, `projects/${pid}`), pval);
+          }
+          for (const [mid, mval] of Object.entries(milestones)) {
+            if (mval?.ownerUid === currentUser.uid) await set(ref(db, `milestones/${mid}`), mval);
+          }
+          for (const [tid, tval] of Object.entries(tasks)) {
+            if (tval?.ownerUid === currentUser.uid) await set(ref(db, `tasks/${tid}`), tval);
+          }
+        }
+
+        applyButtonColors();
+        renderColorPickers();
+        renderProjects();
+        renderAll();
+        openSettingsModal();
+        showToast("Backup restored successfully.");
+      } catch (err) {
+        showToast(err?.message || "Failed to restore JSON.", true);
+      }
+    };
+
+    function renderColorPickers() {
+      const targets = [
+        { wrapId: "pickerAddProject", key: "addProject", label: "Add Project" },
+        { wrapId: "pickerAddMilestone", key: "addMilestone", label: "Add Milestone" },
+        { wrapId: "pickerAddTask", key: "addTask", label: "Add Task" }
+      ];
+
+      targets.forEach(({ wrapId, key, label }) => {
+        const wrap = document.getElementById(wrapId);
+        if (!wrap) return;
+        const current = getPastelObj(buttonColors[key]);
+        const menuId = `menu_${key}`;
+
+        wrap.innerHTML = `
+          <div class="relative inline-block text-left">
+            <button type="button" onclick="toggleColorDropdownMenu('${menuId}', event)"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 shadow-2xs"
+              title="Pick pastel color for ${label}">
+              <span class="w-3.5 h-3.5 rounded-full border shrink-0" style="background-color:${current.bg};border-color:${current.border}"></span>
+              <span>${current.label}</span>
+              <span class="text-[10px] text-slate-400">▾</span>
+            </button>
+            <div id="${menuId}" class="color-dropdown-menu hidden absolute right-0 mt-1 w-44 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-50" onclick="event.stopPropagation()">
+              ${PASTEL_PALETTE.map(c => `
+                <button type="button" onclick="setButtonColor('${key}', '${c.id}')"
+                  class="w-full flex items-center justify-between px-2.5 py-1.5 text-xs hover:bg-slate-100 ${c.id === current.id ? "bg-slate-50 font-semibold" : ""}">
+                  <span class="flex items-center gap-2">
+                    <span class="w-3.5 h-3.5 rounded-full border shrink-0" style="background-color:${c.bg};border-color:${c.border}"></span>
+                    <span>${c.label}</span>
+                  </span>
+                  ${c.id === current.id ? `<span class="text-blue-600 text-[11px]">✓</span>` : ""}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      });
+      syncColorPickerVisibility();
+    }
+
+    const enableLocalFallback = (reasonMsg) => {
+      localMode = true;
+      loadLocalStore();
+      showInlineColorPickers = !colorSetupDone;
+      if (!currentUser) {
+        currentUser = { uid: "local_user", email: "local@taskpro.app" };
+      }
+      document.getElementById("authScreen").classList.add("hidden");
+      document.getElementById("appScreen").classList.remove("hidden");
+      document.getElementById("userEmailBadge").textContent = `${currentUser.email} · Local Storage (v9)`;
+      applyButtonColors();
+      renderColorPickers();
+      startReminderLoop();
+      renderProjects();
+      renderAll();
+      if (reasonMsg) showToast(reasonMsg, true);
+    };
+
+    window.useLocalNow = () => {
+      enableLocalFallback("Using Local Storage mode (ready immediately).");
+    };
+
+    const showDbPermissionHint = (err) => {
+      const msg = String(err?.message || err || "");
+      if (msg.toUpperCase().includes("PERMISSION_DENIED")) {
+        enableLocalFallback("Firebase permission_denied — switched automatically to Local Storage.");
+      } else {
+        showToast(msg || "An error occurred", true);
+      }
+    };
+
+    // --- PROGRESS ROLLUP: Checklist item -> Task -> Milestone -> Project ---
+    const calcTaskProgress = (task) => {
+      const items = Array.isArray(task?.checklist) ? task.checklist : [];
+      if (items.length > 0) {
+        const done = items.filter(i => i.done).length;
+        return Math.round((done / items.length) * 100);
+      }
+      if (task?.status === "Done") return 100;
+      if (task?.status === "In Progress") return 50;
+      return 0;
+    };
+
+    const calcMilestoneProgress = (milestoneId) => {
+      const mTasks = Object.values(tasks).filter(t => t.milestoneId === milestoneId);
+      if (mTasks.length === 0) return 0;
+      const sum = mTasks.reduce((acc, t) => acc + calcTaskProgress(t), 0);
+      return Math.round(sum / mTasks.length);
+    };
+
+    const calcProjectProgress = (projectId) => {
+      const mIds = Object.keys(milestones).filter(id => milestones[id].projectId === projectId);
+      if (mIds.length === 0) return 0;
+      const sum = mIds.reduce((acc, mid) => acc + calcMilestoneProgress(mid), 0);
+      return Math.round(sum / mIds.length);
+    };
+
+    const canAccessProject = (projId) => {
+      if (!projId || !currentUser) return false;
+      if (localMode) return Boolean(projects[projId]);
+      const p = projects[projId];
+      if (!p) return false;
+      if (p.ownerUid === currentUser.uid) return true;
+      return Boolean(p.members?.[encodeKey(currentUser.email)]);
+    };
+
+    const canEditProject = (projId) => {
+      if (!projId || !currentUser) return false;
+      if (localMode) return Boolean(projects[projId]);
+      const p = projects[projId];
+      if (!p) return false;
+      if (p.ownerUid === currentUser.uid) return true;
+      const m = p.members?.[encodeKey(currentUser.email)];
+      return m?.role === "edit";
+    };
+
+    const normalizeRepeatDays = (item) => {
+      const r = item.repeat || "none";
+      if (r === "daily") return 1;
+      if (r === "weekly") return 7;
+      if (r === "monthly") return 30;
+      if (r === "yearly") return 365;
+      if (r === "custom_days") return Math.max(1, Number(item.repeatEveryDays) || 1);
+      return null;
+    };
+
+    const repeatLabel = (item) => {
+      const r = item.repeat || "none";
+      if (r === "daily") return "Daily";
+      if (r === "weekly") return "Weekly";
+      if (r === "monthly") return "Monthly";
+      if (r === "yearly") return "Yearly";
+      if (r === "custom_days") {
+        const d = Math.max(1, Number(item.repeatEveryDays) || 1);
+        return `Every ${d} ${d === 1 ? "day" : "days"}`;
+      }
+      return "Once";
+    };
+
+    window.toggleCustomDaysInput = (selectId, wrapId) => {
+      const sel = document.getElementById(selectId);
+      const wrap = document.getElementById(wrapId);
+      if (!sel || !wrap) return;
+      if (sel.value === "custom_days") wrap.classList.remove("hidden");
+      else wrap.classList.add("hidden");
+    };
+
+    async function dbSet(path, value) {
+      if (localMode) {
+        const parts = path.split("/");
+        if (parts[0] === "projects" && parts[1]) projects[parts[1]] = value;
+        else if (parts[0] === "milestones" && parts[1]) milestones[parts[1]] = value;
+        else if (parts[0] === "tasks" && parts[1]) tasks[parts[1]] = value;
+        else if (parts[0] === "projects" && parts[1] && parts[2] === "members" && parts[3]) {
+          projects[parts[1]].members = projects[parts[1]].members || {};
+          projects[parts[1]].members[parts[3]] = value;
+        }
+        saveLocalStore();
+        renderProjects();
+        renderAll();
+        return;
+      }
+      await set(ref(db, path), value);
+    }
+
+    async function dbUpdate(path, value) {
+      if (localMode) {
+        const parts = path.split("/");
+        if (parts[0] === "milestones" && parts[1] && milestones[parts[1]]) {
+          milestones[parts[1]] = { ...milestones[parts[1]], ...value };
+        } else if (parts[0] === "tasks" && parts[1] && tasks[parts[1]]) {
+          tasks[parts[1]] = { ...tasks[parts[1]], ...value };
+        }
+        saveLocalStore();
+        renderProjects();
+        renderAll();
+        return;
+      }
+      await update(ref(db, path), value);
+    }
+
+    async function dbRemove(path) {
+      if (localMode) {
+        const parts = path.split("/");
+        if (parts[0] === "milestones" && parts[1]) delete milestones[parts[1]];
+        else if (parts[0] === "tasks" && parts[1]) delete tasks[parts[1]];
+        else if (parts[0] === "projects" && parts[1] && parts[2] === "members" && parts[3] && projects[parts[1]]?.members) {
+          delete projects[parts[1]].members[parts[3]];
+        }
+        saveLocalStore();
+        renderProjects();
+        renderAll();
+        return;
+      }
+      await remove(ref(db, path));
+    }
+
+    function createNewId(collectionName) {
+      if (localMode) {
+        return "loc_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+      }
+      return push(ref(db, collectionName)).key;
+    }
+
+    async function registerPushToken(uid) {
+      if (!messaging || !("Notification" in window) || !("serviceWorker" in navigator)) return;
+      if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") return;
+        const swCode = `
+          importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+          importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
+          firebase.initializeApp(${JSON.stringify(firebaseConfig)});
+          const m = firebase.messaging();
+          m.onBackgroundMessage((payload) => {
+            self.registration.showNotification(payload.notification?.title || "Task Reminder", {
+              body: payload.notification?.body || "You have an upcoming task.",
+              icon: "https://cdn-icons-png.flaticon.com/512/906/906334.png"
+            });
+          });
+        `;
+        const blob = new Blob([swCode], { type: "application/javascript" });
+        const swUrl = URL.createObjectURL(blob);
+        const swReg = await navigator.serviceWorker.register(swUrl);
+        const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: swReg });
+        if (token) {
+          await set(ref(db, `users/${uid}/fcmTokens/${btoa(token).replace(/=/g, "")}`), {
+            token,
+            email: currentUser.email,
+            updatedAt: Date.now()
+          });
+        }
+      } catch (_) {}
+    }
+
+    if (messaging) {
+      onMessage(messaging, (payload) => {
+        showToast(`${payload.notification?.title || "Reminder"}: ${payload.notification?.body || ""}`);
+      });
+    }
+
+    function startReminderLoop() {
+      if (reminderTimer) clearInterval(reminderTimer);
+      reminderTimer = setInterval(async () => {
+        if (!currentUser) return;
+        const now = Date.now();
+        for (const [taskId, t] of Object.entries(tasks)) {
+          if (!canEditProject(t.projectId)) continue;
+          const pct = calcTaskProgress(t);
+          if (pct === 100 || t.status === "Done") continue;
+          const leadMs = Math.max(0, Number(t.leadMinutes) || 0) * 60 * 1000;
+          const dueMs = t.dueDate ? new Date(t.dueDate).getTime() : null;
+          const lastNotified = Number(t.lastNotifiedAt) || 0;
+          const repeat = t.repeat || "none";
+          const days = normalizeRepeatDays(t);
+          const intervalMs = days ? days * 24 * 60 * 60 * 1000 : null;
+
+          let shouldNotify = false;
+          if (dueMs && !Number.isNaN(dueMs) && now >= dueMs - leadMs) {
+            if (repeat === "none" && lastNotified === 0) shouldNotify = true;
+            else if (intervalMs && (lastNotified === 0 || now - lastNotified >= intervalMs)) shouldNotify = true;
+          }
+
+          if (shouldNotify) {
+            showToast(`Reminder: "${t.title}" (${repeatLabel(t)})`);
+            if ("Notification" in window && Notification.permission === "granted") {
+              try { new Notification("TaskPro v9 — Reminder", { body: `${t.title} (${repeatLabel(t)})` }); } catch (_) {}
+            }
+            try {
+              await dbUpdate(`tasks/${taskId}`, { lastNotifiedAt: now });
+            } catch (_) {}
+          }
+        }
+      }, 30000);
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      if (localMode) return;
+      currentUser = user;
+      const authScreen = document.getElementById("authScreen");
+      const appScreen = document.getElementById("appScreen");
+      if (!user) {
+        authScreen.classList.remove("hidden");
+        appScreen.classList.add("hidden");
+        return;
+      }
+      authScreen.classList.add("hidden");
+      appScreen.classList.remove("hidden");
+      document.getElementById("userEmailBadge").textContent = user.email;
+      applyButtonColors();
+      renderColorPickers();
+      startReminderLoop();
+      await registerPushToken(user.uid);
+
+      onValue(ref(db, `users/${user.uid}/uiSettings`), (snap) => {
+        if (localMode) return;
+        const saved = snap.val();
+        if (saved && typeof saved === "object") {
+          if (saved.buttonColors) buttonColors = { ...DEFAULT_BTN_COLORS, ...saved.buttonColors };
+          if (saved.kanbanColors) kanbanColors = { ...DEFAULT_KANBAN_COLORS, ...saved.kanbanColors };
+          if (typeof saved.colorSetupDone === "boolean") colorSetupDone = saved.colorSetupDone;
+          showInlineColorPickers = !colorSetupDone;
+          applyButtonColors();
+          renderColorPickers();
+          renderAll();
+        }
+      }, () => {});
+
+      onValue(ref(db, "projects"), (snap) => {
+        if (localMode) return;
+        projects = snap.val() || {};
+        renderProjects();
+        renderAll();
+      }, (err) => showDbPermissionHint(err));
+
+      onValue(ref(db, "milestones"), (snap) => {
+        if (localMode) return;
+        milestones = snap.val() || {};
+        renderAll();
+      }, (err) => showDbPermissionHint(err));
+
+      onValue(ref(db, "tasks"), (snap) => {
+        if (localMode) return;
+        tasks = snap.val() || {};
+        renderAll();
+      }, (err) => showDbPermissionHint(err));
+    });
+
+    window.handleAuth = async (mode) => {
+      const email = document.getElementById("authEmail").value.trim();
+      const pass = document.getElementById("authPassword").value;
+      const errEl = document.getElementById("authMessage");
+      errEl.textContent = "";
+      errEl.className = "text-xs text-red-600";
+      if (!email || !pass) {
+        errEl.textContent = "Please enter both email and password.";
+        return;
+      }
+      try {
+        if (mode === "login") await signInWithEmailAndPassword(auth, email, pass);
+        else await createUserWithEmailAndPassword(auth, email, pass);
+      } catch (e) {
+        errEl.textContent = e.message;
+      }
+    };
+
+    window.handleForgotPassword = async () => {
+      const email = document.getElementById("authEmail").value.trim();
+      const msgEl = document.getElementById("authMessage");
+      if (!email) {
+        msgEl.className = "text-xs text-red-600";
+        msgEl.textContent = "Enter your email first, then click Forgot password.";
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        msgEl.className = "text-xs text-emerald-700";
+        msgEl.textContent = `Password reset email sent to ${email}.`;
+      } catch (e) {
+        msgEl.className = "text-xs text-red-600";
+        msgEl.textContent = e.message;
+      }
+    };
+
+    window.handleLogout = () => {
+      if (localMode) {
+        localMode = false;
+        currentUser = null;
+        document.getElementById("appScreen").classList.add("hidden");
+        document.getElementById("authScreen").classList.remove("hidden");
+        return;
+      }
+      signOut(auth);
+    };
+
+    // --- HELPER FOR INLINE CHECKLIST ROWS IN MODALS ---
+    window.addInlineChecklistRow = (containerId, text = "", done = false) => {
+      const wrap = document.getElementById(containerId);
+      const row = document.createElement("div");
+      row.className = "flex items-center gap-2 inline-chk-row";
+      row.innerHTML = `
+        <input type="checkbox" ${done ? "checked" : ""} class="chk-done h-4 w-4 accent-blue-600" />
+        <input type="text" value="${String(text).replace(/"/g, "&quot;")}" placeholder="Checklist item (optional)..." class="chk-text flex-1 border rounded px-2 py-1 text-xs bg-white" />
+        <button type="button" onclick="this.parentElement.remove()" class="text-red-500 text-xs px-1.5">Remove</button>
+      `;
+      wrap.appendChild(row);
+    };
+
+    const collectInlineChecklist = (containerId) => {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return [];
+      return Array.from(wrap.querySelectorAll(".inline-chk-row")).map(row => ({
+        text: row.querySelector(".chk-text").value.trim(),
+        done: row.querySelector(".chk-done").checked
+      })).filter(c => c.text);
+    };
+
+    // --- 1. PROJECT ---
+    window.openProjectModal = () => {
+      document.getElementById("modalProjectName").value = "";
+      document.getElementById("projOptMilestoneTitle").value = "";
+      document.getElementById("projOptMilestoneDue").value = "";
+      document.getElementById("projOptTaskTitle").value = "";
+      document.getElementById("projOptTaskPriority").value = "Medium";
+      document.getElementById("projOptTaskStatus").value = "To Do";
+      document.getElementById("projOptTaskRepeat").value = "none";
+      document.getElementById("projOptTaskRepeatDays").value = "3";
+      toggleCustomDaysInput("projOptTaskRepeat", "projOptCustomDaysWrap");
+      document.getElementById("projOptTaskDue").value = "";
+      document.getElementById("projOptChecklistList").innerHTML = "";
+      addInlineChecklistRow("projOptChecklistList");
+      document.getElementById("projectModal").classList.remove("hidden");
+      document.getElementById("modalProjectName").focus();
+    };
+
+    window.closeProjectModal = () => {
+      document.getElementById("projectModal").classList.add("hidden");
+    };
+
+    window.saveProjectModal = async () => {
+      const name = document.getElementById("modalProjectName").value.trim();
+      if (!name) return showToast("Please enter a Project name.", true);
+      if (!currentUser) return showToast("Please sign in first.", true);
+
+      const optMsTitle = document.getElementById("projOptMilestoneTitle").value.trim();
+      const optMsDue = document.getElementById("projOptMilestoneDue").value;
+      const optTaskTitle = document.getElementById("projOptTaskTitle").value.trim();
+      const optTaskPriority = document.getElementById("projOptTaskPriority").value;
+      const optTaskStatus = document.getElementById("projOptTaskStatus").value;
+      const optTaskRepeat = document.getElementById("projOptTaskRepeat").value;
+      const optTaskRepeatDays = Math.max(1, Number(document.getElementById("projOptTaskRepeatDays").value) || 1);
+      const optTaskDue = document.getElementById("projOptTaskDue").value;
+      const optChecklist = collectInlineChecklist("projOptChecklistList");
+
+      try {
+        const projId = createNewId("projects");
+        await dbSet(`projects/${projId}`, {
+          name,
+          ownerUid: currentUser.uid,
+          ownerEmail: currentUser.email.toLowerCase(),
+          members: { [encodeKey(currentUser.email)]: { email: currentUser.email.toLowerCase(), role: "edit" } },
+          createdAt: Date.now()
+        });
+
+        let targetMsId = null;
+        if (optMsTitle || optTaskTitle || optChecklist.length > 0) {
+          targetMsId = createNewId("milestones");
+          await dbSet(`milestones/${targetMsId}`, {
+            projectId: projId,
+            title: optMsTitle || "General Milestone",
+            dueDate: optMsDue,
+            description: "",
+            ownerUid: currentUser.uid,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          });
+        }
+
+        if (targetMsId && (optTaskTitle || optChecklist.length > 0)) {
+          const taskId = createNewId("tasks");
+          const taskPayload = {
+            milestoneId: targetMsId,
+            projectId: projId,
+            title: optTaskTitle || "Initial Task",
+            priority: optTaskPriority,
+            status: optTaskStatus,
+            repeat: optTaskRepeat,
+            repeatEveryDays: optTaskRepeatDays,
+            dueDate: optTaskDue,
+            description: "",
+            leadMinutes: 30,
+            assigneeEmail: currentUser.email.toLowerCase(),
+            checklist: optChecklist,
+            lastNotifiedAt: 0,
+            ownerUid: currentUser.uid,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          };
+          taskPayload.progress = calcTaskProgress(taskPayload);
+          if (optChecklist.length > 0) {
+            taskPayload.status = taskPayload.progress === 100 ? "Done" : (taskPayload.progress > 0 ? "In Progress" : "To Do");
+          }
+          await dbSet(`tasks/${taskId}`, taskPayload);
+        }
+
+        closeProjectModal();
+        renderProjects();
+        renderAll();
+        showToast(`Created Project "${name}".`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.createProjectFromSidebar = async () => {
+      const input = document.getElementById("newProjectName");
+      const name = input.value.trim();
+      if (!name) {
+        openProjectModal();
+        return;
+      }
+      if (!currentUser) return showToast("Please sign in first.", true);
+      try {
+        const id = createNewId("projects");
+        await dbSet(`projects/${id}`, {
+          name,
+          ownerUid: currentUser.uid,
+          ownerEmail: currentUser.email.toLowerCase(),
+          members: { [encodeKey(currentUser.email)]: { email: currentUser.email.toLowerCase(), role: "edit" } },
+          createdAt: Date.now()
+        });
+        input.value = "";
+        renderProjects();
+        renderAll();
+        showToast(`Created Project "${name}".`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.openShareModal = (projId) => {
+      const p = projects[projId];
+      if (!p || p.ownerUid !== currentUser.uid) {
+        return showToast("Only the Project owner can share.", true);
+      }
+      document.getElementById("shareProjId").value = projId;
+      document.getElementById("shareProjTitle").textContent = `Share Project: ${p.name}`;
+      document.getElementById("shareEmailInput").value = "";
+      document.getElementById("shareRoleSelect").value = "view";
+      renderShareMembersList(projId);
+      document.getElementById("shareModal").classList.remove("hidden");
+    };
+
+    window.closeShareModal = () => {
+      document.getElementById("shareModal").classList.add("hidden");
+    };
+
+    function renderShareMembersList(projId) {
+      const p = projects[projId];
+      const list = document.getElementById("shareMembersList");
+      if (!p) return;
+      const members = Object.entries(p.members || {});
+      list.innerHTML = members.map(([key, m]) => `
+        <div class="flex items-center justify-between text-xs bg-slate-50 border rounded px-2.5 py-1.5">
+          <span>${m.email} <strong class="ml-1 uppercase text-blue-600">[${m.role}]</strong></span>
+          ${m.email !== p.ownerEmail ? `<button onclick="removeMember('${projId}', '${key}')" class="text-red-600 hover:underline">Remove</button>` : `<span class="text-slate-400">Owner</span>`}
+        </div>
+      `).join("");
+    }
+
+    window.addProjectMember = async () => {
+      const projId = document.getElementById("shareProjId").value;
+      const email = document.getElementById("shareEmailInput").value.trim().toLowerCase();
+      const role = document.getElementById("shareRoleSelect").value === "edit" ? "edit" : "view";
+      if (!email || !email.includes("@")) return showToast("Enter a valid email.", true);
+      try {
+        await dbSet(`projects/${projId}/members/${encodeKey(email)}`, { email, role });
+        document.getElementById("shareEmailInput").value = "";
+        renderShareMembersList(projId);
+        showToast(`Granted ${role} access to ${email}`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.removeMember = async (projId, key) => {
+      try {
+        await dbRemove(`projects/${projId}/members/${key}`);
+        renderShareMembersList(projId);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.selectProject = (id) => {
+      activeProjectId = id;
+      renderProjects();
+      renderAll();
+    };
+
+    window.setViewMode = (mode) => {
+      viewMode = mode;
+      renderAll();
+    };
+
+    // --- 2. MILESTONE ---
+    window.openMilestoneModal = (milestoneId = null, prefillProjectId = null) => {
+      const editableProjIds = Object.keys(projects).filter(canEditProject);
+      if (editableProjIds.length === 0) {
+        return showToast("Create a Project first (Add Project).", true);
+      }
+      editingMilestoneId = milestoneId;
+      const sel = document.getElementById("milestoneProjectId");
+      sel.innerHTML = editableProjIds.map(id => `<option value="${id}">${projects[id].name}</option>`).join("");
+
+      document.getElementById("msOptTaskTitle").value = "";
+      document.getElementById("msOptTaskPriority").value = "Medium";
+      document.getElementById("msOptTaskStatus").value = "To Do";
+      document.getElementById("msOptTaskRepeat").value = "none";
+      document.getElementById("msOptTaskRepeatDays").value = "3";
+      toggleCustomDaysInput("msOptTaskRepeat", "msOptCustomDaysWrap");
+      document.getElementById("msOptTaskDue").value = "";
+      document.getElementById("msOptChecklistList").innerHTML = "";
+      addInlineChecklistRow("msOptChecklistList");
+
+      if (milestoneId && milestones[milestoneId]) {
+        const m = milestones[milestoneId];
+        sel.value = m.projectId || editableProjIds[0];
+        document.getElementById("milestoneTitle").value = m.title || "";
+        document.getElementById("milestoneDue").value = m.dueDate || "";
+        document.getElementById("milestoneDesc").value = m.description || "";
+        document.getElementById("msInlineExtras").classList.add("hidden");
+      } else {
+        const defaultP = prefillProjectId && editableProjIds.includes(prefillProjectId)
+          ? prefillProjectId
+          : (activeProjectId !== "ALL" && canEditProject(activeProjectId) ? activeProjectId : editableProjIds[0]);
+        sel.value = defaultP;
+        document.getElementById("milestoneTitle").value = "";
+        document.getElementById("milestoneDue").value = "";
+        document.getElementById("milestoneDesc").value = "";
+        document.getElementById("msInlineExtras").classList.remove("hidden");
+      }
+      document.getElementById("milestoneModal").classList.remove("hidden");
+    };
+
+    window.closeMilestoneModal = () => {
+      document.getElementById("milestoneModal").classList.add("hidden");
+      editingMilestoneId = null;
+    };
+
+    window.saveMilestone = async () => {
+      const projectId = document.getElementById("milestoneProjectId").value;
+      const title = document.getElementById("milestoneTitle").value.trim();
+      const dueDate = document.getElementById("milestoneDue").value;
+      const description = document.getElementById("milestoneDesc").value.trim();
+      if (!title) return showToast("Please enter a Milestone title.", true);
+      if (!canEditProject(projectId)) return showToast("No edit permission for this Project.", true);
+
+      try {
+        let targetMsId = editingMilestoneId;
+        const payload = { projectId, title, dueDate, description, updatedAt: Date.now() };
+        if (editingMilestoneId) {
+          await dbUpdate(`milestones/${editingMilestoneId}`, payload);
+        } else {
+          targetMsId = createNewId("milestones");
+          payload.ownerUid = currentUser.uid;
+          payload.createdAt = Date.now();
+          await dbSet(`milestones/${targetMsId}`, payload);
+
+          const optTaskTitle = document.getElementById("msOptTaskTitle").value.trim();
+          const optTaskPriority = document.getElementById("msOptTaskPriority").value;
+          const optTaskStatus = document.getElementById("msOptTaskStatus").value;
+          const optTaskRepeat = document.getElementById("msOptTaskRepeat").value;
+          const optTaskRepeatDays = Math.max(1, Number(document.getElementById("msOptTaskRepeatDays").value) || 1);
+          const optTaskDue = document.getElementById("msOptTaskDue").value;
+          const optChecklist = collectInlineChecklist("msOptChecklistList");
+
+          if (optTaskTitle || optChecklist.length > 0) {
+            const taskId = createNewId("tasks");
+            const taskPayload = {
+              milestoneId: targetMsId,
+              projectId,
+              title: optTaskTitle || "Initial Task",
+              priority: optTaskPriority,
+              status: optTaskStatus,
+              repeat: optTaskRepeat,
+              repeatEveryDays: optTaskRepeatDays,
+              dueDate: optTaskDue,
+              description: "",
+              leadMinutes: 30,
+              assigneeEmail: currentUser.email.toLowerCase(),
+              checklist: optChecklist,
+              lastNotifiedAt: 0,
+              ownerUid: currentUser.uid,
+              createdAt: Date.now(),
+              updatedAt: Date.now()
+            };
+            taskPayload.progress = calcTaskProgress(taskPayload);
+            if (optChecklist.length > 0) {
+              taskPayload.status = taskPayload.progress === 100 ? "Done" : (taskPayload.progress > 0 ? "In Progress" : "To Do");
+            }
+            await dbSet(`tasks/${taskId}`, taskPayload);
+          }
+        }
+        closeMilestoneModal();
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.deleteMilestone = async (milestoneId) => {
+      const m = milestones[milestoneId];
+      if (!m || !canEditProject(m.projectId)) return;
+      if (!confirm(`Delete Milestone "${m.title}" and all its Tasks?`)) return;
+      try {
+        const taskIds = Object.keys(tasks).filter(tid => tasks[tid].milestoneId === milestoneId);
+        for (const tid of taskIds) await dbRemove(`tasks/${tid}`);
+        await dbRemove(`milestones/${milestoneId}`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    // --- 3. TASK ---
+    window.syncTaskMilestoneDropdown = (selectedProjectId, preferredMilestoneId = null) => {
+      const mSel = document.getElementById("taskMilestoneId");
+      const matchingMsIds = Object.keys(milestones).filter(mid =>
+        milestones[mid].projectId === selectedProjectId && canEditProject(selectedProjectId)
+      );
+
+      if (matchingMsIds.length === 0) {
+        mSel.innerHTML = `<option value="__AUTO__">Auto-create "General Milestone"</option>`;
+        mSel.value = "__AUTO__";
+        return;
+      }
+
+      mSel.innerHTML = matchingMsIds.map(mid => `<option value="${mid}">${milestones[mid].title}</option>`).join("");
+      if (preferredMilestoneId && matchingMsIds.includes(preferredMilestoneId)) {
+        mSel.value = preferredMilestoneId;
+      } else {
+        mSel.value = matchingMsIds[0];
+      }
+    };
+
+    window.onTaskProjectChange = () => {
+      const pId = document.getElementById("taskProjectId").value;
+      syncTaskMilestoneDropdown(pId);
+    };
+
+    window.openTaskModal = (taskId = null, prefillMilestoneId = null, defaultStatus = "To Do") => {
+      const editableProjIds = Object.keys(projects).filter(canEditProject);
+      if (editableProjIds.length === 0) {
+        return showToast("Create a Project first (Add Project).", true);
+      }
+      editingTaskId = taskId;
+      document.getElementById("taskChecklistList").innerHTML = "";
+
+      const pSel = document.getElementById("taskProjectId");
+      pSel.innerHTML = editableProjIds.map(pid => `<option value="${pid}">${projects[pid].name}</option>`).join("");
+
+      if (taskId && tasks[taskId]) {
+        const t = tasks[taskId];
+        const pId = t.projectId && editableProjIds.includes(t.projectId) ? t.projectId : editableProjIds[0];
+        pSel.value = pId;
+        syncTaskMilestoneDropdown(pId, t.milestoneId);
+        document.getElementById("taskTitle").value = t.title || "";
+        document.getElementById("taskPriority").value = t.priority || "Medium";
+        document.getElementById("taskStatus").value = t.status || "To Do";
+        document.getElementById("taskRepeat").value = t.repeat || "none";
+        document.getElementById("taskRepeatDays").value = t.repeatEveryDays || 3;
+        toggleCustomDaysInput("taskRepeat", "taskCustomDaysWrap");
+        document.getElementById("taskDue").value = t.dueDate || "";
+        document.getElementById("taskLeadMinutes").value = t.leadMinutes ?? 30;
+        document.getElementById("taskAssignee").value = t.assigneeEmail || currentUser.email;
+        document.getElementById("taskUrl").value = t.url || "";
+        document.getElementById("taskDesc").value = t.description || "";
+        (t.checklist || []).forEach(c => addInlineChecklistRow("taskChecklistList", c.text, c.done));
+      } else {
+        let chosenP = editableProjIds[0];
+        let chosenM = prefillMilestoneId;
+        if (prefillMilestoneId && milestones[prefillMilestoneId]) {
+          const mProj = milestones[prefillMilestoneId].projectId;
+          if (editableProjIds.includes(mProj)) chosenP = mProj;
+        } else if (activeProjectId !== "ALL" && editableProjIds.includes(activeProjectId)) {
+          chosenP = activeProjectId;
+        }
+        pSel.value = chosenP;
+        syncTaskMilestoneDropdown(chosenP, chosenM);
+
+        document.getElementById("taskTitle").value = "";
+        document.getElementById("taskPriority").value = "Medium";
+        document.getElementById("taskStatus").value = defaultStatus;
+        document.getElementById("taskRepeat").value = "none";
+        document.getElementById("taskRepeatDays").value = "3";
+        toggleCustomDaysInput("taskRepeat", "taskCustomDaysWrap");
+        document.getElementById("taskDue").value = "";
+        document.getElementById("taskLeadMinutes").value = 30;
+        document.getElementById("taskAssignee").value = currentUser.email;
+        document.getElementById("taskUrl").value = "";
+        document.getElementById("taskDesc").value = "";
+        addInlineChecklistRow("taskChecklistList");
+      }
+
+      document.getElementById("taskModal").classList.remove("hidden");
+    };
+
+    window.closeTaskModal = () => {
+      document.getElementById("taskModal").classList.add("hidden");
+      editingTaskId = null;
+    };
+
+    window.saveTask = async () => {
+      const projectId = document.getElementById("taskProjectId").value;
+      let milestoneId = document.getElementById("taskMilestoneId").value;
+      const title = document.getElementById("taskTitle").value.trim();
+      if (!title) return showToast("Please enter a Task title.", true);
+      if (!canEditProject(projectId)) return showToast("No edit permission for this Project.", true);
+
+      try {
+        if (!milestoneId || milestoneId === "__AUTO__") {
+          milestoneId = createNewId("milestones");
+          await dbSet(`milestones/${milestoneId}`, {
+            projectId,
+            title: "General Milestone",
+            dueDate: "",
+            description: "",
+            ownerUid: currentUser.uid,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          });
+        }
+
+        const checklistItems = collectInlineChecklist("taskChecklistList");
+        const repeat = document.getElementById("taskRepeat").value;
+        const repeatEveryDays = Math.max(1, Number(document.getElementById("taskRepeatDays").value) || 1);
+
+        const payload = {
+          milestoneId,
+          projectId,
+          title,
+          priority: document.getElementById("taskPriority").value,
+          status: document.getElementById("taskStatus").value,
+          repeat,
+          repeatEveryDays,
+          dueDate: document.getElementById("taskDue").value,
+          leadMinutes: Math.max(0, Number(document.getElementById("taskLeadMinutes").value) || 0),
+          assigneeEmail: document.getElementById("taskAssignee").value.trim().toLowerCase() || currentUser.email,
+          url: document.getElementById("taskUrl").value.trim(),
+          description: document.getElementById("taskDesc").value.trim(),
+          checklist: checklistItems,
+          lastNotifiedAt: editingTaskId ? (tasks[editingTaskId]?.lastNotifiedAt || 0) : 0,
+          updatedAt: Date.now()
+        };
+
+        payload.progress = calcTaskProgress(payload);
+        if (checklistItems.length > 0) {
+          payload.status = payload.progress === 100 ? "Done" : (payload.progress > 0 ? "In Progress" : "To Do");
+        }
+
+        if (editingTaskId) {
+          await dbUpdate(`tasks/${editingTaskId}`, payload);
+        } else {
+          const id = createNewId("tasks");
+          payload.ownerUid = currentUser.uid;
+          payload.createdAt = Date.now();
+          await dbSet(`tasks/${id}`, payload);
+        }
+        closeTaskModal();
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.toggleChecklistItem = async (taskId, idx) => {
+      const t = tasks[taskId];
+      if (!t || !canEditProject(t.projectId)) return;
+      try {
+        const list = [...(t.checklist || [])];
+        if (!list[idx]) return;
+        list[idx].done = !list[idx].done;
+        const progress = calcTaskProgress({ ...t, checklist: list });
+        const status = progress === 100 ? "Done" : (progress > 0 ? "In Progress" : "To Do");
+        await dbUpdate(`tasks/${taskId}`, { checklist: list, progress, status, updatedAt: Date.now() });
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.moveTaskStatus = async (taskId, newStatus) => {
+      const t = tasks[taskId];
+      if (!t || !canEditProject(t.projectId)) return;
+      try {
+        const progress = newStatus === "Done" ? 100 : (newStatus === "In Progress" ? 50 : 0);
+        await dbUpdate(`tasks/${taskId}`, { status: newStatus, progress, updatedAt: Date.now() });
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    window.deleteTask = async (taskId) => {
+      const t = tasks[taskId];
+      if (!t || !canEditProject(t.projectId)) return;
+      if (!confirm(`Delete Task "${t.title}"?`)) return;
+      try {
+        await dbRemove(`tasks/${taskId}`);
+      } catch (e) {
+        showDbPermissionHint(e);
+      }
+    };
+
+    // --- RENDER ---
+    function renderProjects() {
+      const list = document.getElementById("projectList");
+      const accessibleIds = Object.keys(projects).filter(canAccessProject);
+      list.innerHTML = `
+        <button onclick="selectProject('ALL')" class="w-full text-left px-3 py-2 rounded-lg text-sm font-medium ${activeProjectId === 'ALL' ? 'bg-blue-600 text-white' : 'hover:bg-slate-200 text-slate-700'}">
+          All Projects
+        </button>
+      `;
+      accessibleIds.forEach(id => {
+        const p = projects[id];
+        const isOwner = p.ownerUid === currentUser.uid;
+        const role = isOwner ? "Owner" : (p.members?.[encodeKey(currentUser.email)]?.role || "view");
+        const pct = calcProjectProgress(id);
+        const row = document.createElement("div");
+        row.className = `px-3 py-2 rounded-lg text-sm ${activeProjectId === id ? 'bg-blue-600 text-white' : 'hover:bg-slate-200 text-slate-800'}`;
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <button onclick="selectProject('${id}')" class="truncate text-left flex-1 font-medium">
+              ${p.name} <span class="text-xs opacity-75">(${role})</span>
+            </button>
+            <span class="text-xs font-bold shrink-0">${pct}%</span>
+            ${(isOwner && !localMode) ? `<button onclick="openShareModal('${id}')" class="ml-1.5 text-xs underline opacity-90 shrink-0">Share</button>` : ""}
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function getVisibleTasks() {
+      return Object.entries(tasks)
+        .filter(([, t]) => {
+          if (!canAccessProject(t.projectId)) return false;
+          if (activeProjectId !== "ALL" && t.projectId !== activeProjectId) return false;
+          return true;
+        })
+        .map(([id, t]) => ({ id, ...t, progress: calcTaskProgress(t) }));
+    }
+
+    function renderTaskCard(t) {
+      const m = milestones[t.milestoneId];
+      const p = projects[t.projectId];
+      const editable = canEditProject(t.projectId);
+      const badgeColor = t.priority === "High"
+        ? "bg-red-100 text-red-700"
+        : (t.priority === "Low" ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-700");
+
+      return `
+        <div class="bg-white/90 border rounded-lg p-3 space-y-2 shadow-2xs" draggable="${editable}" ondragstart="event.dataTransfer.setData('text/plain', '${t.id}')">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">Task</span>
+                <span class="px-1.5 py-0.5 rounded font-medium ${badgeColor}">${t.priority || "Medium"}</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-medium">${t.status || "To Do"}</span>
+                <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-medium">${repeatLabel(t)}</span>
+                ${p ? `<span class="text-slate-500">${p.name}</span>` : ""}
+                ${m ? `<span class="text-slate-400">› ${m.title}</span>` : ""}
+              </div>
+              <h5 class="font-semibold text-sm text-slate-800 mt-1">${t.title}</h5>
+            </div>
+            <span class="text-xs font-bold text-blue-600 shrink-0">${t.progress}%</span>
+          </div>
+
+          <div class="w-full bg-slate-200 h-1.5 rounded overflow-hidden">
+            <div class="bg-blue-600 h-full transition-all" style="width:${t.progress}%"></div>
+          </div>
+
+          ${t.description ? `<p class="text-xs text-slate-600">${t.description}</p>` : ""}
+
+          <div class="space-y-1 pt-1.5 border-t border-slate-200">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+              <span>Checklist (${(t.checklist || []).filter(i => i.done).length}/${(t.checklist || []).length})</span>
+              ${editable ? `<button onclick="openTaskModal('${t.id}')" class="text-blue-600 hover:underline">Edit Checklist</button>` : ""}
+            </div>
+            ${(t.checklist || []).length > 0 ? t.checklist.map((item, idx) => `
+              <label class="flex items-center gap-2 text-xs cursor-pointer bg-slate-50 px-2 py-1 rounded border border-slate-200/70">
+                <input type="checkbox" ${item.done ? "checked" : ""} ${editable ? `onchange="toggleChecklistItem('${t.id}', ${idx})"` : "disabled"} class="accent-blue-600" />
+                <span class="${item.done ? "line-through text-slate-400" : "text-slate-700"}">${item.text}</span>
+              </label>
+            `).join("") : `<div class="text-[11px] text-slate-400">No checklist items.</div>`}
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1.5 border-t border-slate-200">
+            <span>Due: <strong>${t.dueDate ? t.dueDate.replace("T", " ") : "None"}</strong> | Repeat: <strong>${repeatLabel(t)}</strong> | Lead: ${t.leadMinutes ?? 0}m</span>
+            <span>Assignee: <strong>${t.assigneeEmail || ""}</strong></span>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            ${t.url ? `<a href="${t.url}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 underline font-medium">Open link</a>` : "<span></span>"}
+            ${editable ? `
+              <div class="flex gap-3">
+                <button onclick="openTaskModal('${t.id}')" class="text-xs text-slate-700 hover:underline">Edit</button>
+                <button onclick="deleteTask('${t.id}')" class="text-xs text-red-600 hover:underline">Delete</button>
+              </div>
+            ` : `<span class="text-[11px] text-slate-400">View only</span>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const container = document.getElementById("taskContainer");
+      if (!container || !currentUser) return;
+
+      const visibleMilestones = Object.entries(milestones)
+        .filter(([, m]) => canAccessProject(m.projectId))
+        .filter(([, m]) => activeProjectId === "ALL" || m.projectId === activeProjectId)
+        .map(([id, m]) => ({ id, ...m, progress: calcMilestoneProgress(id) }));
+
+      const visibleTasks = getVisibleTasks();
+
+      if (viewMode === "list") {
+        container.className = "space-y-5";
+        if (visibleMilestones.length === 0) {
+          container.innerHTML = `
+            <div class="bg-white border rounded-xl p-6 text-center space-y-2">
+              <p class="text-sm text-slate-600">No <strong>Milestones</strong> yet. Hierarchy: <em>Project › Milestone › Task › Checklist</em>.</p>
+              <button onclick="openMilestoneModal()" class="px-4 py-2 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Milestone</button>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = visibleMilestones.map(m => {
+          const pName = projects[m.projectId]?.name || "Project";
+          const editable = canEditProject(m.projectId);
+          const mTasks = visibleTasks.filter(t => t.milestoneId === m.id);
+
+          return `
+            <div class="bg-white border rounded-xl p-4 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">Project: ${pName}</span>
+                    <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-semibold">Milestone</span>
+                    ${m.dueDate ? `<span class="text-slate-500">Target: <strong>${m.dueDate.replace("T", " ")}</strong></span>` : ""}
+                  </div>
+                  <h3 class="text-base font-bold text-slate-900">${m.title}</h3>
+                  ${m.description ? `<p class="text-xs text-slate-500">${m.description}</p>` : ""}
+                </div>
+                <div class="flex items-center gap-3">
+                  <div class="text-right">
+                    <div class="text-xs font-bold text-purple-700">${m.progress}%</div>
+                    <div class="text-[11px] text-slate-400">${mTasks.length} Tasks</div>
+                  </div>
+                  ${editable ? `
+                    <button onclick="openTaskModal(null, '${m.id}')" class="px-2.5 py-1.5 text-xs rounded-lg bg-blue-50 text-blue-700 font-medium hover:bg-blue-100">Add Task</button>
+                    <button onclick="openMilestoneModal('${m.id}')" class="text-xs text-slate-600 hover:underline">Edit</button>
+                    <button onclick="deleteMilestone('${m.id}')" class="text-xs text-red-600 hover:underline">Delete</button>
+                  ` : ""}
+                </div>
+              </div>
+
+              <div class="w-full bg-slate-200 h-2 rounded overflow-hidden">
+                <div class="bg-purple-600 h-full transition-all" style="width:${m.progress}%"></div>
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                ${mTasks.length ? mTasks.map(renderTaskCard).join("") : `<p class="text-xs text-slate-400 col-span-2">No Tasks under this Milestone yet.</p>`}
+              </div>
+            </div>
+          `;
+        }).join("");
+      } else if (viewMode === "kanban") {
+        container.className = "grid grid-cols-1 md:grid-cols-3 gap-4";
+        const cols = [
+          { status: "To Do", label: "1. To Do", colorKey: "todo" },
+          { status: "In Progress", label: "2. In Progress", colorKey: "inProgress" },
+          { status: "Done", label: "3. Done", colorKey: "done" }
+        ];
+        container.innerHTML = cols.map(col => {
+          const items = visibleTasks.filter(t => (t.status || "To Do") === col.status);
+          const c = getPastelObj(kanbanColors[col.colorKey]);
+          return `
+            <div class="border rounded-xl p-3 space-y-3 min-h-[340px] transition-colors"
+                 style="background-color:${c.bg};border-color:${c.border};color:${c.text}"
+                 ondragover="event.preventDefault()"
+                 ondrop="moveTaskStatus(event.dataTransfer.getData('text/plain'), '${col.status}')">
+              <div class="font-bold text-sm flex items-center justify-between px-1">
+                <span>${col.label}</span>
+                <span class="bg-white/85 border px-2 py-0.5 rounded-full text-xs font-semibold" style="color:${c.text};border-color:${c.border}">${items.length}</span>
+              </div>
+              <div class="space-y-2.5">${items.map(renderTaskCard).join("")}</div>
+            </div>
+          `;
+        }).join("");
+      } else {
+        container.className = "space-y-4";
+        const grouped = {};
+        visibleTasks.forEach(t => {
+          const day = t.dueDate ? t.dueDate.slice(0, 10) : "No due date";
+          grouped[day] = grouped[day] || [];
+          grouped[day].push(t);
+        });
+        const days = Object.keys(grouped).sort();
+        container.innerHTML = days.length ? days.map(day => `
+          <div class="bg-white border rounded-xl p-4 space-y-2.5">
+            <h4 class="font-bold text-sm text-blue-700">${day}</h4>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${grouped[day].map(renderTaskCard).join("")}</div>
+          </div>
+        `).join("") : `<p class="text-sm text-slate-500">No scheduled Tasks.</p>`;
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div id="toast" class="hidden fixed bottom-4 right-4 z-50 bg-slate-900 text-white text-sm px-4 py-3 rounded-lg shadow-lg"></div>
+  <input id="jsonRestoreInput" type="file" accept=".json,application/json" onchange="handleJsonRestoreFile(event)" class="hidden" />
+
+  <!-- AUTH -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white p-6 rounded-2xl shadow-sm border space-y-4">
+      <div class="text-center space-y-1">
+        <h1 class="text-xl font-bold text-slate-900">TaskPro v9</h1>
+        <p class="text-xs text-slate-500">Project · Milestone · Task · Checklist</p>
+      </div>
+      <input id="authEmail" type="email" placeholder="Email address" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <input id="authPassword" type="password" placeholder="Password (min 6 characters)" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <p id="authMessage" class="text-xs text-red-600"></p>
+      <div class="flex gap-2">
+        <button onclick="handleAuth('login')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-sm font-medium">Sign In</button>
+        <button onclick="handleAuth('register')" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 py-2 rounded-lg text-sm font-medium">Sign Up</button>
+      </div>
+      <button type="button" onclick="useLocalNow()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-xs font-medium">Use Local Storage Immediately</button>
+      <div class="text-center pt-1">
+        <button type="button" onclick="handleForgotPassword()" class="text-xs text-blue-600 hover:underline">Forgot password? Send reset email</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="appScreen" class="hidden min-h-screen flex flex-col">
+    <header class="bg-white border-b px-4 py-3 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-20">
+      <div class="flex items-center gap-2.5">
+        <span class="font-bold text-blue-600 text-base">TaskPro v9</span>
+        <span id="userEmailBadge" class="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full"></span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button onclick="setViewMode('list')" class="px-2.5 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">List</button>
+        <button onclick="setViewMode('kanban')" class="px-2.5 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">Kanban</button>
+        <button onclick="setViewMode('calendar')" class="px-2.5 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 font-medium">Calendar</button>
+
+        <div class="inline-flex items-center gap-1">
+          <button id="topBtnAddProject" onclick="openProjectModal()" class="px-2.5 py-1.5 text-xs rounded-lg border font-medium transition-colors">Add Project</button>
+          <span id="pickerAddProject"></span>
+        </div>
+
+        <div class="inline-flex items-center gap-1">
+          <button id="topBtnAddMilestone" onclick="openMilestoneModal()" class="px-2.5 py-1.5 text-xs rounded-lg border font-medium transition-colors">Add Milestone</button>
+          <span id="pickerAddMilestone"></span>
+        </div>
+
+        <div class="inline-flex items-center gap-1">
+          <button id="topBtnAddTask" onclick="openTaskModal()" class="px-2.5 py-1.5 text-xs rounded-lg border font-medium transition-colors">Add Task</button>
+          <span id="pickerAddTask"></span>
+        </div>
+
+        <button onclick="openSettingsModal()" class="px-2.5 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-800 font-medium">Settings</button>
+        <button onclick="handleLogout()" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800">Sign Out</button>
+      </div>
+    </header>
+
+    <div class="flex-1 grid grid-cols-1 md:grid-cols-4">
+      <aside class="bg-slate-100 border-r p-4 space-y-4">
+        <div class="font-semibold text-sm text-slate-800">Projects (Private by default)</div>
+        <div class="flex gap-1.5">
+          <input id="newProjectName" type="text" placeholder="Project name..." class="flex-1 bg-white border rounded-lg px-2.5 py-1.5 text-sm" />
+          <button onclick="createProjectFromSidebar()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 rounded-lg text-xs font-medium">Add</button>
+        </div>
+        <div id="projectList" class="space-y-1"></div>
+        <div class="text-[11px] text-slate-500 border-t pt-3 space-y-1">
+          <div class="font-semibold text-slate-600">Hierarchy:</div>
+          <div>Project › Milestone › Task › Checklist</div>
+        </div>
+      </aside>
+
+      <main class="md:col-span-3 p-4">
+        <div id="taskContainer"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto shadow-lg">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-base">Settings — Pastel Colors & Backup</h3>
+        <button onclick="closeSettingsModal()" class="text-xs text-slate-500 hover:text-slate-800">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-bold text-slate-700 uppercase tracking-wide">Action Buttons (15 Pastel Choices)</div>
+        <div id="settingsBtnColorRows" class="space-y-2"></div>
+      </div>
+
+      <div class="border-t pt-3 space-y-2">
+        <div class="text-xs font-bold text-slate-700 uppercase tracking-wide">Kanban Columns (15 Pastel Choices)</div>
+        <div id="settingsKanbanColorRows" class="space-y-2"></div>
+      </div>
+
+      <div class="border-t pt-3 space-y-2 bg-slate-50 p-3 rounded-xl">
+        <div class="text-xs font-bold text-slate-800">Backup & Export</div>
+        <p class="text-[11px] text-slate-500">Download an Excel spreadsheet (.xls) or full JSON snapshot, or restore from a JSON file.</p>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" onclick="exportExcelBackup()" class="px-3 py-1.5 text-xs rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-medium">Download Excel (.xls)</button>
+          <button type="button" onclick="exportJsonBackup()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-medium">Download JSON</button>
+          <button type="button" onclick="triggerJsonRestore()" class="px-3 py-1.5 text-xs rounded-lg border bg-white hover:bg-slate-100 text-slate-800 font-medium">Restore JSON</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t">
+        <button type="button" onclick="resetAllColorsToDefault()" class="px-3 py-1.5 text-xs rounded-lg border border-red-200 text-red-700 hover:bg-red-50 font-medium">Reset Default Colors</button>
+        <button type="button" onclick="closeSettingsModal()" class="px-4 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-medium">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHARE MODAL -->
+  <div id="shareModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 shadow-lg">
+      <h3 id="shareProjTitle" class="font-bold text-base">Share Project</h3>
+      <input id="shareProjId" type="hidden" />
+      <div class="flex gap-2">
+        <input id="shareEmailInput" type="email" placeholder="Member email..." class="flex-1 border rounded-lg px-2.5 py-1.5 text-sm" />
+        <select id="shareRoleSelect" class="border rounded-lg px-2 py-1.5 text-sm">
+          <option value="view">View</option>
+          <option value="edit">Edit</option>
+        </select>
+        <button onclick="addProjectMember()" class="bg-blue-600 text-white px-3 rounded-lg text-xs font-medium">Invite</button>
+      </div>
+      <div id="shareMembersList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+      <div class="flex justify-end pt-2 border-t">
+        <button onclick="closeShareModal()" class="px-4 py-1.5 text-xs rounded-lg bg-slate-200 font-medium">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROJECT MODAL -->
+  <div id="projectModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto shadow-lg">
+      <h2 class="font-bold text-base">Add Project</h2>
+      <div>
+        <label class="text-xs text-slate-500 font-medium">Project Name *</label>
+        <input id="modalProjectName" type="text" placeholder="Project name" class="w-full border rounded-lg px-3 py-2 text-sm mt-0.5" />
+      </div>
+
+      <div class="border-t pt-3 space-y-2.5 bg-slate-50 p-3 rounded-xl">
+        <div class="text-xs font-semibold text-purple-800">Optional: Add Milestone</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="projOptMilestoneTitle" type="text" placeholder="Milestone title (optional)" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <input id="projOptMilestoneDue" type="datetime-local" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+        </div>
+
+        <div class="border-t pt-2.5 space-y-2">
+          <div class="text-xs font-semibold text-blue-800">Optional: Add Task</div>
+          <input id="projOptTaskTitle" type="text" placeholder="Task title (optional)" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <select id="projOptTaskPriority" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+            <select id="projOptTaskStatus" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+              <option value="To Do">To Do</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Done">Done</option>
+            </select>
+            <select id="projOptTaskRepeat" onchange="toggleCustomDaysInput('projOptTaskRepeat', 'projOptCustomDaysWrap')" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+              <option value="none">Once</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+              <option value="custom_days">Every X days</option>
+            </select>
+            <input id="projOptTaskDue" type="datetime-local" class="border rounded-lg px-2 py-1.5 text-xs bg-white" />
+          </div>
+          <div id="projOptCustomDaysWrap" class="hidden flex items-center gap-2 text-xs">
+            <span class="text-slate-600">Repeat every</span>
+            <input id="projOptTaskRepeatDays" type="number" min="1" value="3" class="w-20 border rounded-lg px-2 py-1 text-xs bg-white" />
+            <span class="text-slate-600">days</span>
+          </div>
+        </div>
+
+        <div class="border-t pt-2.5 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-emerald-800">Optional: Checklist</span>
+            <button type="button" onclick="addInlineChecklistRow('projOptChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">Add Item</button>
+          </div>
+          <div id="projOptChecklistList" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button onclick="closeProjectModal()" class="px-4 py-2 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button onclick="saveProjectModal()" class="px-4 py-2 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Project</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MILESTONE MODAL -->
+  <div id="milestoneModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto shadow-lg">
+      <h2 class="font-bold text-base">Add Milestone</h2>
+      <div>
+        <label class="text-xs text-slate-500 font-medium">Project *</label>
+        <select id="milestoneProjectId" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5 bg-white"></select>
+      </div>
+      <div>
+        <label class="text-xs text-slate-500 font-medium">Milestone Title *</label>
+        <input id="milestoneTitle" type="text" placeholder="Milestone title" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5" />
+      </div>
+      <div>
+        <label class="text-xs text-slate-500">Target Date</label>
+        <input id="milestoneDue" type="datetime-local" class="w-full border rounded-lg px-2.5 py-1.5 text-sm mt-0.5" />
+      </div>
+      <div>
+        <label class="text-xs text-slate-500">Description</label>
+        <textarea id="milestoneDesc" rows="2" placeholder="Description" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5"></textarea>
+      </div>
+
+      <div id="msInlineExtras" class="border-t pt-3 space-y-2.5 bg-slate-50 p-3 rounded-xl">
+        <div class="text-xs font-semibold text-blue-800">Optional: Add Task</div>
+        <input id="msOptTaskTitle" type="text" placeholder="Task title (optional)" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <select id="msOptTaskPriority" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+            <option value="High">High</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="Low">Low</option>
+          </select>
+          <select id="msOptTaskStatus" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+            <option value="To Do">To Do</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Done">Done</option>
+          </select>
+          <select id="msOptTaskRepeat" onchange="toggleCustomDaysInput('msOptTaskRepeat', 'msOptCustomDaysWrap')" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+            <option value="none">Once</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+            <option value="custom_days">Every X days</option>
+          </select>
+          <input id="msOptTaskDue" type="datetime-local" class="border rounded-lg px-2 py-1.5 text-xs bg-white" />
+        </div>
+        <div id="msOptCustomDaysWrap" class="hidden flex items-center gap-2 text-xs">
+          <span class="text-slate-600">Repeat every</span>
+          <input id="msOptTaskRepeatDays" type="number" min="1" value="3" class="w-20 border rounded-lg px-2 py-1 text-xs bg-white" />
+          <span class="text-slate-600">days</span>
+        </div>
+
+        <div class="border-t pt-2.5 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-emerald-800">Optional: Checklist</span>
+            <button type="button" onclick="addInlineChecklistRow('msOptChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">Add Item</button>
+          </div>
+          <div id="msOptChecklistList" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button onclick="closeMilestoneModal()" class="px-4 py-2 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button onclick="saveMilestone()" class="px-4 py-2 text-xs rounded-lg bg-purple-700 text-white font-medium">Add Milestone</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TASK MODAL -->
+  <div id="taskModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto shadow-lg">
+      <h2 class="font-bold text-base">Add Task</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs text-slate-500 font-medium">Project *</label>
+          <select id="taskProjectId" onchange="onTaskProjectChange()" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5 bg-white"></select>
+        </div>
+        <div>
+          <label class="text-xs text-slate-500 font-medium">Milestone *</label>
+          <select id="taskMilestoneId" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5 bg-white"></select>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs text-slate-500 font-medium">Task Title *</label>
+        <input id="taskTitle" type="text" placeholder="Task title" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div>
+          <label class="text-xs text-slate-500">Priority</label>
+          <select id="taskPriority" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5">
+            <option value="High">High</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-slate-500">Status (when no Checklist)</label>
+          <select id="taskStatus" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5">
+            <option value="To Do">To Do</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Done">Done</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-slate-500 font-medium">Repeat</label>
+          <select id="taskRepeat" onchange="toggleCustomDaysInput('taskRepeat', 'taskCustomDaysWrap')" class="w-full border rounded-lg px-2.5 py-2 text-sm mt-0.5 bg-white">
+            <option value="none">Once</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+            <option value="custom_days">Every X days</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="taskCustomDaysWrap" class="hidden flex items-center gap-2 text-xs bg-slate-50 border rounded-lg px-3 py-2">
+        <span class="text-slate-600 font-medium">Repeat every</span>
+        <input id="taskRepeatDays" type="number" min="1" value="3" class="w-20 border rounded-lg px-2 py-1 text-sm bg-white" />
+        <span class="text-slate-600 font-medium">days</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs text-slate-500">Due Date</label>
+          <input id="taskDue" type="datetime-local" class="w-full border rounded-lg px-2.5 py-1.5 text-sm mt-0.5" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-500">Lead Reminder (minutes)</label>
+          <input id="taskLeadMinutes" type="number" min="0" value="30" class="w-full border rounded-lg px-2.5 py-1.5 text-sm mt-0.5" />
+        </div>
+      </div>
+
+      <input id="taskAssignee" type="email" placeholder="Assignee email" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <input id="taskUrl" type="url" placeholder="Reference URL" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <textarea id="taskDesc" rows="2" placeholder="Notes" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+
+      <div class="border-t pt-2.5 space-y-2 bg-slate-50 p-3 rounded-xl">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-emerald-800">Checklist (optional)</span>
+          <button type="button" onclick="addInlineChecklistRow('taskChecklistList')" class="text-xs text-blue-600 font-medium hover:underline">Add Item</button>
+        </div>
+        <div id="taskChecklistList" class="space-y-1.5"></div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button onclick="closeTaskModal()" class="px-4 py-2 text-xs rounded-lg bg-slate-200">Cancel</button>
+        <button onclick="saveTask()" class="px-4 py-2 text-xs rounded-lg bg-blue-600 text-white font-medium">Add Task</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
