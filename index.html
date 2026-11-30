@@ -1118,14 +1118,22 @@
 
       <!-- Notifications -->
       <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 space-y-3">
-        <div class="flex items-center justify-between gap-4">
-          <div class="min-w-0">
-            <div class="text-sm font-semibold text-ios-textPrimary">Notifications</div>
-            <p class="text-xs text-ios-textSecondary mt-0.5 leading-relaxed">
-              Allow notification, pin homescreen
+        <div class="flex items-start justify-between gap-4">
+          <div class="min-w-0 space-y-1.5">
+            <div class="text-sm font-semibold text-ios-textPrimary">Enable Notifications</div>
+            <p class="text-xs text-ios-textSecondary leading-relaxed">
+              Turn on notifications to receive real-time alerts and important updates. You can change this anytime in your settings.
             </p>
+            <div class="pt-1 space-y-1 text-xs text-ios-textSecondary leading-relaxed">
+              <div class="font-semibold text-ios-textPrimary">Add to Home Screen</div>
+              <p>Pin this app to your Home Screen for quick access and reliable notification support:</p>
+              <ul class="list-disc pl-4 space-y-0.5">
+                <li><strong class="text-ios-textPrimary">iPhone / iPad (Safari):</strong> Tap <strong class="text-ios-textPrimary">Share</strong>, then tap <strong class="text-ios-textPrimary">Add to Home Screen</strong>.</li>
+                <li><strong class="text-ios-textPrimary">Android (Chrome):</strong> Tap <strong class="text-ios-textPrimary">Menu (⋮)</strong>, then tap <strong class="text-ios-textPrimary">Add to Home Screen</strong> or <strong class="text-ios-textPrimary">Install app</strong>.</li>
+              </ul>
+            </div>
           </div>
-          <label class="ios-switch">
+          <label class="ios-switch mt-0.5">
             <input id="settings-notif-toggle" type="checkbox" />
             <span class="ios-slider"></span>
           </label>
@@ -1724,12 +1732,18 @@
       // Service Worker & Notification Engine
       let swRegistration = null;
 
-      function isNotificationsEnabled() {
-        return localStorage.getItem(NOTIF_ENABLED_KEY) === 'true';
-      }
-
       function setNotificationsEnabled(enabled) {
         localStorage.setItem(NOTIF_ENABLED_KEY, enabled ? 'true' : 'false');
+      }
+
+      function getAlertKey(task, userEmail = state.userEmail) {
+        return `${userEmail}_${task.id}_${task.dueDate}_${task.dueTime || 'allday'}_${task.earlyReminder || 'none'}`;
+      }
+
+      function isNotificationsEnabled() {
+        const saved = localStorage.getItem(NOTIF_ENABLED_KEY) === 'true';
+        if (!('Notification' in window)) return false;
+        return saved && Notification.permission === 'granted';
       }
 
       async function registerServiceWorker() {
@@ -1775,11 +1789,16 @@
               }))
           : [];
 
+        const alreadyNotifiedKeys = tasksToSync
+          .map((t) => getAlertKey(t))
+          .filter((k) => Boolean(localStorage.getItem(`notepro_notified_${k}`)));
+
         const message = {
           type: 'SYNC_SCHEDULED_TASKS',
           enabled,
           userEmail: state.userEmail || '',
-          tasks: tasksToSync
+          tasks: tasksToSync,
+          alreadyNotifiedKeys
         };
 
         try {
@@ -1807,17 +1826,11 @@
         };
 
         try {
-          if (swRegistration && swRegistration.active) {
-            swRegistration.active.postMessage(payload);
+          const reg = swRegistration || (await registerServiceWorker()) || await withTimeout(navigator.serviceWorker.ready, 2000, null);
+          if (reg && reg.active) {
+            swRegistration = reg;
+            reg.active.postMessage(payload);
             return true;
-          }
-          if ('serviceWorker' in navigator) {
-            const readyReg = await withTimeout(navigator.serviceWorker.ready, 2000, null);
-            if (readyReg && readyReg.active) {
-              swRegistration = readyReg;
-              readyReg.active.postMessage(payload);
-              return true;
-            }
           }
         } catch (_) {}
 
@@ -1831,20 +1844,26 @@
           }
         } catch (_) {}
 
-        showToast(`${title}: ${body}`, 'info');
-        return true;
+        return false;
       }
 
       function updateNotificationUI() {
         const toggle = document.getElementById('settings-notif-toggle');
         const statusEl = document.getElementById('notif-permission-status');
+        const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
         const enabled = isNotificationsEnabled();
 
         if (toggle) {
           toggle.checked = enabled;
         }
         if (statusEl) {
-          statusEl.textContent = enabled ? 'Status: enabled' : 'Status: off';
+          if (perm === 'unsupported') {
+            statusEl.textContent = 'Status: unsupported in this browser';
+          } else if (perm === 'denied') {
+            statusEl.textContent = 'Status: blocked in browser/device settings';
+          } else {
+            statusEl.textContent = enabled ? 'Status: enabled' : 'Status: off';
+          }
         }
       }
 
@@ -1857,10 +1876,30 @@
           return;
         }
 
-        if ('Notification' in window && Notification.permission === 'default') {
+        if (!('Notification' in window)) {
+          setNotificationsEnabled(false);
+          updateNotificationUI();
+          showToast('Notifications are not supported in this browser.', 'error');
+          return;
+        }
+
+        let permission = Notification.permission;
+        if (permission === 'default') {
           try {
-            await Notification.requestPermission();
+            permission = await Notification.requestPermission();
           } catch (_) {}
+        }
+
+        if (permission !== 'granted') {
+          setNotificationsEnabled(false);
+          updateNotificationUI();
+          showToast(
+            permission === 'denied'
+              ? 'Notifications are blocked. Allow them in browser/device settings.'
+              : 'Permission was not granted.',
+            'error'
+          );
+          return;
         }
 
         await registerServiceWorker();
@@ -1901,14 +1940,15 @@
           const triggerMs = baseDate.getTime() - earlyMins * 60 * 1000;
 
           if (nowMs >= triggerMs) {
-            const alertKey = `notepro_notified_${state.userEmail}_${task.id}_${task.dueDate}_${task.dueTime || 'allday'}_${task.earlyReminder || 'none'}`;
-            if (localStorage.getItem(alertKey)) return;
-            localStorage.setItem(alertKey, '1');
+            const rawKey = getAlertKey(task);
+            const storageKey = `notepro_notified_${rawKey}`;
+            if (localStorage.getItem(storageKey)) return;
+            localStorage.setItem(storageKey, '1');
 
             triggerDeviceNotification(
               task.urgent ? `Urgent: ${task.title}` : `Reminder: ${task.title}`,
               task.notes || `Due ${task.dueDate}${task.dueTime ? ' at ' + task.dueTime : ''}`,
-              alertKey
+              rawKey
             );
           }
         });
@@ -3456,9 +3496,8 @@
 
         document.getElementById('send-test-notif-btn').addEventListener('click', async () => {
           if (!isNotificationsEnabled()) {
-            setNotificationsEnabled(true);
-            updateNotificationUI();
-            await syncTasksToServiceWorker();
+            await handleNotificationToggleChange(true);
+            if (!isNotificationsEnabled()) return;
           }
           await triggerDeviceNotification('NotePro Test Alert', 'Notifications are working.');
         });
@@ -3588,6 +3627,17 @@
           document.getElementById('detail-image-file-input').value = '';
           updateDraftImagePreview();
         });
+
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.addEventListener('message', (event) => {
+            const data = event.data || {};
+            if (data.type === 'NOTIFIED_KEYS_UPDATED' && Array.isArray(data.keys)) {
+              data.keys.forEach((k) => {
+                localStorage.setItem(`notepro_notified_${k}`, '1');
+              });
+            }
+          });
+        }
 
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible' && state.data) {

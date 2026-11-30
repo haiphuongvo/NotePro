@@ -1,5 +1,6 @@
-const SW_CACHE_NAME = 'notepro-sw-state-v3';
+const SW_CACHE_NAME = 'notepro-sw-state-v4';
 const STATE_REQUEST_KEY = '/__notepro_scheduled_state__';
+const CHECK_INTERVAL_MS = 30000;
 
 let cachedState = {
   enabled: false,
@@ -7,6 +8,8 @@ let cachedState = {
   tasks: [],
   notifiedKeys: {}
 };
+
+let bgTimer = null;
 
 function getEarlyOffsetMinutes(earlyReminder) {
   switch (earlyReminder) {
@@ -62,7 +65,18 @@ async function saveStateToCache() {
   } catch (_) {}
 }
 
+async function broadcastNotifiedKeys(keys) {
+  try {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clients) {
+      client.postMessage({ type: 'NOTIFIED_KEYS_UPDATED', keys });
+    }
+  } catch (_) {}
+}
+
 async function checkAndNotifyDueTasks() {
+  if (self.registration?.permission === 'denied') return;
+
   await loadStateFromCache();
   if (!cachedState.enabled || !Array.isArray(cachedState.tasks) || cachedState.tasks.length === 0) {
     return;
@@ -70,38 +84,57 @@ async function checkAndNotifyDueTasks() {
 
   const nowMs = Date.now();
   let changed = false;
+  const newlyNotified = [];
 
   for (const task of cachedState.tasks) {
+    if (task.completed) continue;
     const triggerMs = parseDueTimestamp(task);
     if (!triggerMs || nowMs < triggerMs) continue;
 
-    const alertKey = `${cachedState.userEmail}_${task.id}_${task.dueDate}_${task.dueTime || 'allday'}_${task.earlyReminder || 'none'}`;
+    const alertKey = `${task.userEmail || cachedState.userEmail}_${task.id}_${task.dueDate}_${task.dueTime || 'allday'}_${task.earlyReminder || 'none'}`;
     if (cachedState.notifiedKeys[alertKey]) continue;
 
     cachedState.notifiedKeys[alertKey] = nowMs;
     changed = true;
+    newlyNotified.push(alertKey);
 
-    await self.registration.showNotification(
-      task.urgent ? `Urgent: ${task.title}` : `Reminder: ${task.title}`,
-      {
-        body: task.notes || `Due ${task.dueDate}${task.dueTime ? ' at ' + task.dueTime : ''}`,
-        tag: alertKey,
-        renotify: true,
-        data: { url: './' }
-      }
-    );
+    try {
+      await self.registration.showNotification(
+        task.urgent ? `Urgent: ${task.title}` : `Reminder: ${task.title}`,
+        {
+          body: task.notes || `Due ${task.dueDate}${task.dueTime ? ' at ' + task.dueTime : ''}`,
+          tag: alertKey,
+          renotify: true,
+          data: { url: './' }
+        }
+      );
+    } catch (_) {}
   }
 
   if (changed) {
     await saveStateToCache();
+    if (newlyNotified.length > 0) {
+      await broadcastNotifiedKeys(newlyNotified);
+    }
   }
 }
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+function startBackgroundLoop() {
+  if (bgTimer) return;
+  bgTimer = setInterval(() => {
+    checkAndNotifyDueTasks();
+  }, CHECK_INTERVAL_MS);
+}
+
+startBackgroundLoop();
+
+self.addEventListener('install', (event) => {
+  startBackgroundLoop();
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', (event) => {
+  startBackgroundLoop();
   event.waitUntil(
     (async () => {
       await self.clients.claim();
@@ -111,7 +144,9 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+  startBackgroundLoop();
   const data = event.data || {};
+
   if (data.type === 'SHOW_NOTIFICATION') {
     event.waitUntil(
       self.registration.showNotification(data.title || 'NotePro Reminder', {
@@ -128,21 +163,30 @@ self.addEventListener('message', (event) => {
         cachedState.enabled = Boolean(data.enabled);
         cachedState.userEmail = data.userEmail || cachedState.userEmail;
         cachedState.tasks = Array.isArray(data.tasks) ? data.tasks : [];
+        if (Array.isArray(data.alreadyNotifiedKeys)) {
+          data.alreadyNotifiedKeys.forEach((k) => {
+            cachedState.notifiedKeys[k] = Date.now();
+          });
+        }
         await saveStateToCache();
         await checkAndNotifyDueTasks();
       })()
     );
+  } else if (data.type === 'CHECK_DUE_NOW') {
+    event.waitUntil(checkAndNotifyDueTasks());
   }
 });
 
 self.addEventListener('periodicsync', (event) => {
   if (event.tag === 'notepro-reminder-check') {
+    startBackgroundLoop();
     event.waitUntil(checkAndNotifyDueTasks());
   }
 });
 
 self.addEventListener('sync', (event) => {
   if (event.tag === 'notepro-reminder-check') {
+    startBackgroundLoop();
     event.waitUntil(checkAndNotifyDueTasks());
   }
 });
