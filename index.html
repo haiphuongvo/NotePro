@@ -2,7 +2,9 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0A84FF" />
   <title>NotePro — Reminders &amp; Projects</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -80,13 +82,34 @@
       --ios-switch-off: #D1D1D6;
     }
 
+    html, body {
+      max-width: 100vw;
+      overflow-x: hidden;
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+    }
+
     body {
       background-color: var(--ios-bg);
       color: var(--ios-text-primary);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
       -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
+      padding-bottom: env(safe-area-inset-bottom);
       transition: background-color 0.22s ease, color 0.22s ease;
+    }
+
+    @media (max-width: 1024px) {
+      input[type="text"],
+      input[type="email"],
+      input[type="password"],
+      input[type="search"],
+      input[type="number"],
+      input[type="date"],
+      input[type="time"],
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
     }
 
     .ios-switch {
@@ -174,7 +197,7 @@
 <body class="min-h-screen selection:bg-ios-blue/30 selection:text-ios-textPrimary">
 
   <!-- Toast Banner -->
-  <div id="toast-container" class="fixed top-4 right-4 z-[120] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[120] flex flex-col gap-2 max-w-sm sm:w-full pointer-events-none"></div>
 
   <!-- Reusable Theme Mode Switcher -->
   <template id="theme-mode-switcher-template">
@@ -192,8 +215,8 @@
   </template>
 
   <!-- MINIMAL NOTEPRO AUTHENTICATION VIEW -->
-  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#F2F2F7] text-[#111827]">
-    <div class="w-full max-w-[390px] bg-white rounded-[32px] px-7 py-8 shadow-[0_20px_50px_rgba(0,0,0,0.08)] border border-black/5">
+  <div id="auth-screen" class="min-h-[100dvh] flex items-center justify-center p-4 sm:p-6 bg-[#F2F2F7] text-[#111827]">
+    <div class="w-full max-w-[390px] bg-white rounded-[32px] px-6 sm:px-7 py-8 shadow-[0_20px_50px_rgba(0,0,0,0.08)] border border-black/5">
       <div class="flex flex-col items-center text-center mb-6">
         <div class="w-14 h-14 rounded-2xl bg-[#0A84FF] flex items-center justify-center shadow-lg shadow-[#0A84FF]/30 mb-3">
           <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -212,8 +235,9 @@
             id="auth-email"
             type="email"
             required
+            autocomplete="email"
             placeholder="email@example.com"
-            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
+            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
           />
         </div>
 
@@ -226,8 +250,9 @@
             type="password"
             required
             minlength="6"
+            autocomplete="current-password"
             placeholder="••••••••"
-            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
+            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
           />
         </div>
 
@@ -239,15 +264,18 @@
             id="auth-confirm-password"
             type="password"
             minlength="6"
+            autocomplete="new-password"
             placeholder="••••••••"
-            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
+            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
           />
         </div>
+
+        <p id="auth-inline-error" class="hidden text-xs font-medium text-[#FF453A] bg-[#FF453A]/10 px-3 py-2 rounded-xl"></p>
 
         <button
           id="auth-submit-btn"
           type="submit"
-          class="w-full mt-2 py-3.5 rounded-2xl bg-[#0A84FF] hover:bg-[#0077ED] active:scale-[0.99] text-white font-semibold text-[15px] transition shadow-md shadow-[#0A84FF]/25"
+          class="w-full mt-2 py-3.5 rounded-2xl bg-[#0A84FF] hover:bg-[#0077ED] active:scale-[0.99] disabled:opacity-60 text-white font-semibold text-[15px] transition shadow-md shadow-[#0A84FF]/25 cursor-pointer"
         >
           Sign In
         </button>
@@ -266,20 +294,20 @@
   </div>
 
   <!-- MAIN APPLICATION SHELL -->
-  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row bg-ios-bg text-ios-textPrimary">
+  <div id="app-shell" class="hidden min-h-[100dvh] w-full max-w-full overflow-x-hidden flex flex-col lg:flex-row bg-ios-bg text-ios-textPrimary">
 
     <!-- Mobile Top Header -->
-    <header class="lg:hidden sticky top-0 z-30 glass-header border-b border-ios-separator px-4 py-3 flex items-center justify-between">
-      <button id="mobile-menu-btn" class="p-2 -ml-2 rounded-xl text-ios-blue hover:bg-ios-card active:scale-95 transition" aria-label="Open menu">
+    <header class="lg:hidden sticky top-0 z-30 glass-header border-b border-ios-separator px-3.5 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2.5 flex items-center justify-between gap-2">
+      <button id="mobile-menu-btn" class="p-2 -ml-1 rounded-xl text-ios-blue hover:bg-ios-card active:scale-95 transition shrink-0" aria-label="Open menu">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </button>
-      <div class="text-center min-w-0">
-        <div id="mobile-header-title" class="text-base font-semibold tracking-tight text-ios-textPrimary truncate">Dashboard</div>
-        <div id="mobile-user-email" class="text-[11px] text-ios-textSecondary truncate max-w-[180px]"></div>
+      <div class="text-center min-w-0 flex-1">
+        <div id="mobile-header-title" class="text-[15px] font-semibold tracking-tight text-ios-textPrimary truncate">Dashboard</div>
+        <div id="mobile-user-email" class="text-[11px] text-ios-textSecondary truncate"></div>
       </div>
-      <div class="flex items-center gap-1 -mr-2">
+      <div class="flex items-center gap-0.5 -mr-1 shrink-0">
         <button id="mobile-settings-btn" class="p-2 rounded-xl text-ios-textSecondary hover:text-ios-textPrimary hover:bg-ios-card active:scale-95 transition" aria-label="Settings">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -298,9 +326,9 @@
     <div id="sidebar-backdrop" class="fixed inset-0 bg-black/55 z-40 hidden lg:hidden"></div>
 
     <!-- LEFT SIDEBAR -->
-    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 lg:z-20 h-screen w-[86vw] max-w-[330px] lg:w-80 bg-ios-elevated border-r border-ios-separator flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0">
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 lg:z-20 h-[100dvh] w-[86vw] max-w-[330px] lg:w-80 bg-ios-elevated border-r border-ios-separator flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0">
       <!-- Sidebar Top User & Gear + Sign Out -->
-      <div class="p-4 space-y-3 border-b border-ios-separator">
+      <div class="p-4 pt-[max(1rem,env(safe-area-inset-top))] space-y-3 border-b border-ios-separator">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
@@ -451,8 +479,8 @@
         </div>
       </div>
 
-      <!-- Sidebar Footer Actions (No Settings & Backup bar here) -->
-      <div class="p-3 border-t border-ios-separator flex items-center justify-between bg-ios-elevated">
+      <!-- Sidebar Footer Actions -->
+      <div class="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-ios-separator flex items-center justify-between bg-ios-elevated">
         <button type="button" id="sidebar-new-project-btn" class="flex items-center gap-2 text-xs font-semibold text-ios-blue hover:bg-ios-card px-3 py-2 rounded-xl transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
@@ -464,13 +492,13 @@
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
           </svg>
-          <span>+ New Reminder</span>
+          <span>New Reminder</span>
         </button>
       </div>
     </aside>
 
     <!-- MAIN CONTENT AREA -->
-    <main class="flex-1 min-w-0 flex flex-col">
+    <main class="flex-1 min-w-0 w-full flex flex-col">
       <!-- Desktop Top Bar -->
       <div class="hidden lg:flex sticky top-0 z-20 glass-header border-b border-ios-separator px-8 py-4 items-center justify-between gap-4">
         <div class="min-w-0">
@@ -511,13 +539,13 @@
       </div>
 
       <!-- Dynamic Workspace Container -->
-      <div id="workspace-content" class="flex-1 p-4 sm:p-6 lg:px-8 lg:py-6 space-y-6 max-w-6xl w-full mx-auto"></div>
+      <div id="workspace-content" class="flex-1 p-3.5 sm:p-6 lg:px-8 lg:py-6 space-y-5 max-w-6xl w-full mx-auto"></div>
     </main>
   </div>
 
   <!-- MODAL 1: iOS TASK DETAIL / CREATE MODAL -->
   <div id="task-detail-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4">
-    <div class="modal-sheet relative w-full sm:max-w-lg max-h-[94vh] rounded-t-[26px] sm:rounded-[26px] border border-ios-separator flex flex-col overflow-hidden">
+    <div class="modal-sheet relative w-full sm:max-w-lg max-h-[92dvh] rounded-t-[26px] sm:rounded-[26px] border border-ios-separator flex flex-col overflow-hidden">
 
       <div class="px-4 py-3.5 bg-ios-elevated border-b border-ios-separator flex items-center justify-between shrink-0">
         <button
@@ -545,7 +573,7 @@
         </button>
       </div>
 
-      <div class="flex-1 overflow-y-auto px-4 py-4 space-y-5 bg-[var(--ios-sub-bg)]">
+      <div class="flex-1 overflow-y-auto px-4 py-4 space-y-5 bg-[var(--ios-sub-bg)] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
 
         <!-- Title & Notes -->
         <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50">
@@ -555,7 +583,7 @@
               id="detail-task-title"
               type="text"
               placeholder="Task title..."
-              class="w-full bg-transparent text-ios-textPrimary placeholder-ios-textTertiary text-[15px] font-medium focus:outline-none"
+              class="w-full bg-transparent text-ios-textPrimary placeholder-ios-textTertiary text-[16px] font-medium focus:outline-none"
             />
           </div>
           <div class="px-4 py-2.5">
@@ -563,7 +591,7 @@
               id="detail-task-notes"
               type="text"
               placeholder="Notes..."
-              class="w-full bg-transparent text-ios-textPrimary/90 placeholder-ios-textTertiary text-sm focus:outline-none"
+              class="w-full bg-transparent text-ios-textPrimary/90 placeholder-ios-textTertiary text-[16px] sm:text-sm focus:outline-none"
             />
           </div>
         </div>
@@ -598,8 +626,8 @@
               <div class="flex items-center justify-between gap-3">
                 <span id="mini-calendar-month-label" class="text-sm font-semibold text-ios-textPrimary"></span>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" id="mini-cal-prev-btn" class="w-7 h-7 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-textPrimary text-xs font-bold">‹</button>
-                  <button type="button" id="mini-cal-next-btn" class="w-7 h-7 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-textPrimary text-xs font-bold">›</button>
+                  <button type="button" id="mini-cal-prev-btn" class="w-8 h-8 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-textPrimary text-sm font-bold">‹</button>
+                  <button type="button" id="mini-cal-next-btn" class="w-8 h-8 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-textPrimary text-sm font-bold">›</button>
                 </div>
               </div>
 
@@ -758,10 +786,10 @@
                 </span>
                 <span class="text-[15px] text-ios-textPrimary">Project</span>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
                 <select
                   id="detail-project-select"
-                  class="bg-transparent text-ios-textSecondary text-[15px] text-right focus:outline-none cursor-pointer pr-1"
+                  class="bg-transparent text-ios-textSecondary text-[15px] text-right focus:outline-none cursor-pointer pr-1 max-w-[160px] truncate"
                 ></select>
                 <svg class="w-4 h-4 text-ios-textTertiary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
@@ -776,9 +804,9 @@
                   <span class="w-7 h-7 flex items-center justify-center text-ios-textSecondary font-bold text-base">#</span>
                   <span class="text-[15px] text-ios-textPrimary">Tags</span>
                 </div>
-                <div class="flex items-center gap-2">
-                  <span id="detail-tags-preview" class="text-sm text-ios-blue truncate max-w-[160px]"></span>
-                  <svg class="w-4 h-4 text-ios-textTertiary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span id="detail-tags-preview" class="text-sm text-ios-blue truncate max-w-[140px]"></span>
+                  <svg class="w-4 h-4 text-ios-textTertiary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                   </svg>
                 </div>
@@ -790,9 +818,9 @@
                     id="detail-new-tag-input"
                     type="text"
                     placeholder="Add tag (e.g. urgent, sprint)..."
-                    class="flex-1 bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
+                    class="flex-1 min-w-0 bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
                   />
-                  <button type="button" id="detail-add-tag-btn" class="px-3 py-2 rounded-lg bg-ios-blue text-white text-xs font-semibold">
+                  <button type="button" id="detail-add-tag-btn" class="px-3 py-2 rounded-lg bg-ios-blue text-white text-xs font-semibold shrink-0">
                     Add
                   </button>
                 </div>
@@ -825,10 +853,10 @@
                     id="detail-new-subtask-input"
                     type="text"
                     placeholder="New subtask..."
-                    class="flex-1 bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
+                    class="flex-1 min-w-0 bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
                   />
-                  <button type="button" id="detail-add-subtask-btn" class="px-3 py-2 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-blue text-xs font-semibold border border-ios-separator">
-                    + Add
+                  <button type="button" id="detail-add-subtask-btn" class="px-3 py-2 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-blue text-xs font-semibold border border-ios-separator shrink-0">
+                    Add
                   </button>
                 </div>
               </div>
@@ -981,14 +1009,14 @@
 
       <!-- Repeat Popover Menu -->
       <div id="repeat-popover-backdrop" class="hidden fixed inset-0 z-[60] bg-black/35 flex items-center justify-center p-4">
-        <div id="repeat-popover-menu" class="repeat-popover w-full max-w-[270px] max-h-[82vh] overflow-y-auto rounded-[20px] border border-ios-separator shadow-2xl divide-y divide-ios-separator/70"></div>
+        <div id="repeat-popover-menu" class="repeat-popover w-full max-w-[270px] max-h-[82dvh] overflow-y-auto rounded-[20px] border border-ios-separator shadow-2xl divide-y divide-ios-separator/70"></div>
       </div>
     </div>
   </div>
 
   <!-- MODAL 2: CREATE / EDIT PROJECT + COLLABORATOR PERMISSIONS (VIEW ONLY / EDIT) -->
-  <div id="project-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-xs p-4">
-    <div class="modal-sheet w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-iosLg border border-ios-separator p-6 space-y-5">
+  <div id="project-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4">
+    <div class="modal-sheet w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-[26px] sm:rounded-iosLg border border-ios-separator p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5">
       <div class="flex items-center justify-between">
         <h3 id="project-modal-title" class="text-lg font-bold text-ios-textPrimary">New Project</h3>
         <button type="button" id="close-project-modal-btn" class="w-8 h-8 rounded-full bg-ios-card hover:bg-ios-cardHover flex items-center justify-center text-ios-textSecondary hover:text-ios-textPrimary">
@@ -1066,21 +1094,21 @@
     </div>
   </div>
 
-  <!-- MODAL 3: SETTINGS MODAL (Appearance, Background Notifications, Excel .xlsx Import/Backup) -->
-  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-xs p-4">
-    <div class="modal-sheet w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-iosLg border border-ios-separator p-6 space-y-5">
+  <!-- MODAL 3: SETTINGS MODAL -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4">
+    <div class="modal-sheet w-full sm:max-w-xl max-h-[90dvh] overflow-y-auto rounded-t-[26px] sm:rounded-iosLg border border-ios-separator p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-lg font-bold text-ios-textPrimary">Settings</h3>
-          <p class="text-xs text-ios-textSecondary">Appearance, background notifications, and Excel (.xlsx) backup</p>
+          <p class="text-xs text-ios-textSecondary">Appearance, notifications, and Excel (.xlsx) backup</p>
         </div>
-        <button type="button" id="close-settings-modal-btn" class="w-8 h-8 rounded-full bg-ios-card hover:bg-ios-cardHover flex items-center justify-center text-ios-textSecondary hover:text-ios-textPrimary">
+        <button type="button" id="close-settings-modal-btn" class="w-8 h-8 rounded-full bg-ios-card hover:bg-ios-cardHover flex items-center justify-center text-ios-textSecondary hover:text-ios-textPrimary shrink-0">
           ✕
         </button>
       </div>
 
       <!-- Appearance -->
-      <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 flex items-center justify-between gap-4">
+      <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div class="text-sm font-semibold text-ios-textPrimary">Appearance</div>
           <div class="text-xs text-ios-textSecondary mt-0.5">Match device system or choose Light / Dark</div>
@@ -1088,13 +1116,13 @@
         <div id="settings-theme-slot" class="shrink-0"></div>
       </div>
 
-      <!-- Background & Device Notifications -->
+      <!-- Notifications -->
       <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 space-y-3">
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0">
-            <div class="text-sm font-semibold text-ios-textPrimary">Device &amp; Background Notifications</div>
+            <div class="text-sm font-semibold text-ios-textPrimary">Notifications</div>
             <p class="text-xs text-ios-textSecondary mt-0.5 leading-relaxed">
-              Send alerts via Service Worker for due, scheduled, and urgent reminders even when the tab is in the background or closed (requires HTTPS / localhost &amp; notification permission).
+              Allow notification, pin homescreen
             </p>
           </div>
           <label class="ios-switch">
@@ -1104,7 +1132,7 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ios-separator/60">
-          <span id="notif-permission-status" class="text-xs text-ios-textSecondary">Permission: checking...</span>
+          <span id="notif-permission-status" class="text-xs text-ios-textSecondary">Status: off</span>
           <button
             type="button"
             id="send-test-notif-btn"
@@ -1160,7 +1188,8 @@
       getDatabase,
       ref,
       get,
-      set
+      set,
+      update
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
@@ -1194,7 +1223,8 @@
       onAuthStateChanged,
       ref,
       get,
-      set
+      set,
+      update
     };
 
     window.dispatchEvent(new CustomEvent('notepro-firebase-ready'));
@@ -1205,7 +1235,7 @@
     (function () {
       const STORAGE_PREFIX = 'notepro_workspace_v3_';
       const SESSION_KEY = STORAGE_PREFIX + 'active_session';
-      const THEME_MODE_KEY = STORAGE_PREFIX + 'theme_mode'; // 'system' | 'light' | 'dark'
+      const THEME_MODE_KEY = STORAGE_PREFIX + 'theme_mode';
       const NOTIF_ENABLED_KEY = STORAGE_PREFIX + 'notif_enabled';
 
       const REPEAT_OPTIONS = [
@@ -1224,6 +1254,41 @@
       ];
 
       const systemDarkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+      function withTimeout(promise, ms = 5000, fallbackValue = null) {
+        return Promise.race([
+          promise,
+          new Promise((resolve) => setTimeout(() => resolve(fallbackValue), ms))
+        ]);
+      }
+
+      function waitForFirebaseReady(timeoutMs = 4500) {
+        if (window.__firebaseApp) {
+          return Promise.resolve(window.__firebaseApp);
+        }
+        return new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            resolve(window.__firebaseApp || null);
+          }, timeoutMs);
+          window.addEventListener(
+            'notepro-firebase-ready',
+            () => {
+              clearTimeout(timer);
+              resolve(window.__firebaseApp || null);
+            },
+            { once: true }
+          );
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
 
       function getSavedThemeMode() {
         const saved = localStorage.getItem(THEME_MODE_KEY);
@@ -1583,7 +1648,9 @@
 
       const state = {
         userEmail: null,
+        userUid: null,
         isRegisterMode: false,
+        isAuthenticating: false,
         currentView: 'dashboard',
         selectedProjectId: null,
         selectedTag: null,
@@ -1619,10 +1686,42 @@
           toast.style.opacity = '0';
           toast.style.transform = 'translateY(-8px)';
           setTimeout(() => toast.remove(), 250);
-        }, 2800);
+        }, 3200);
       }
 
-      // Service Worker & Background/Device Notification Engine
+      function setAuthInlineError(msg) {
+        const el = document.getElementById('auth-inline-error');
+        if (!el) return;
+        if (!msg) {
+          el.textContent = '';
+          el.classList.add('hidden');
+        } else {
+          el.textContent = msg;
+          el.classList.remove('hidden');
+        }
+      }
+
+      function formatFirebaseAuthError(err) {
+        const code = err?.code || '';
+        if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+          return 'Incorrect email or password. If you do not have an account yet, tap "Create new account".';
+        }
+        if (code === 'auth/email-already-in-use') {
+          return 'This email is already registered. Switch to Sign In.';
+        }
+        if (code === 'auth/weak-password') {
+          return 'Password must be at least 6 characters.';
+        }
+        if (code === 'auth/invalid-email') {
+          return 'Please enter a valid email address.';
+        }
+        if (code === 'auth/too-many-requests') {
+          return 'Too many attempts. Please wait a moment and try again.';
+        }
+        return err?.message || 'Authentication failed. Please check your connection.';
+      }
+
+      // Service Worker & Notification Engine
       let swRegistration = null;
 
       function isNotificationsEnabled() {
@@ -1638,6 +1737,18 @@
         try {
           const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
           swRegistration = reg;
+
+          if ('periodicSync' in reg) {
+            try {
+              const status = await navigator.permissions.query({ name: 'periodic-background-sync' });
+              if (status.state === 'granted') {
+                await reg.periodicSync.register('notepro-reminder-check', {
+                  minInterval: 15 * 60 * 1000
+                });
+              }
+            } catch (_) {}
+          }
+
           return reg;
         } catch (err) {
           console.warn('Service Worker registration failed:', err);
@@ -1645,10 +1756,48 @@
         }
       }
 
-      async function triggerDeviceNotification(title, body, tag = '') {
-        if (!('Notification' in window)) return false;
-        if (Notification.permission !== 'granted') return false;
+      async function syncTasksToServiceWorker() {
+        if (!('serviceWorker' in navigator)) return;
+        const enabled = isNotificationsEnabled();
+        const tasksToSync = enabled && state.data && Array.isArray(state.data.tasks)
+          ? state.data.tasks
+              .filter((t) => !t.completed && t.hasDate && t.dueDate)
+              .map((t) => ({
+                id: t.id,
+                title: t.title,
+                notes: t.notes || '',
+                dueDate: t.dueDate,
+                hasTime: Boolean(t.hasTime),
+                dueTime: t.dueTime || '',
+                urgent: Boolean(t.urgent),
+                earlyReminder: t.earlyReminder || 'none',
+                userEmail: state.userEmail || ''
+              }))
+          : [];
 
+        const message = {
+          type: 'SYNC_SCHEDULED_TASKS',
+          enabled,
+          userEmail: state.userEmail || '',
+          tasks: tasksToSync
+        };
+
+        try {
+          if (navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage(message);
+          }
+          const reg = swRegistration || await withTimeout(navigator.serviceWorker.ready, 2000, null);
+          if (reg && reg.active) {
+            swRegistration = reg;
+            reg.active.postMessage(message);
+          }
+        } catch (err) {
+          console.warn('SW task sync error:', err);
+        }
+      }
+
+      async function triggerDeviceNotification(title, body, tag = '') {
+        if (!isNotificationsEnabled()) return false;
         const payload = {
           type: 'SHOW_NOTIFICATION',
           title,
@@ -1663,7 +1812,7 @@
             return true;
           }
           if ('serviceWorker' in navigator) {
-            const readyReg = await navigator.serviceWorker.ready;
+            const readyReg = await withTimeout(navigator.serviceWorker.ready, 2000, null);
             if (readyReg && readyReg.active) {
               swRegistration = readyReg;
               readyReg.active.postMessage(payload);
@@ -1673,28 +1822,29 @@
         } catch (_) {}
 
         try {
-          new Notification(title, {
-            body,
-            tag: payload.tag
-          });
-          return true;
-        } catch (err) {
-          console.warn('Notification error:', err);
-          return false;
-        }
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(title, {
+              body,
+              tag: payload.tag
+            });
+            return true;
+          }
+        } catch (_) {}
+
+        showToast(`${title}: ${body}`, 'info');
+        return true;
       }
 
       function updateNotificationUI() {
         const toggle = document.getElementById('settings-notif-toggle');
         const statusEl = document.getElementById('notif-permission-status');
-        const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-        const enabled = isNotificationsEnabled() && perm === 'granted';
+        const enabled = isNotificationsEnabled();
 
         if (toggle) {
           toggle.checked = enabled;
         }
         if (statusEl) {
-          statusEl.textContent = `Browser permission: ${perm} • ${enabled ? 'Active' : 'Off'}`;
+          statusEl.textContent = enabled ? 'Status: enabled' : 'Status: off';
         }
       }
 
@@ -1702,68 +1852,59 @@
         if (!wantsEnable) {
           setNotificationsEnabled(false);
           updateNotificationUI();
-          showToast('Background notifications turned off.', 'info');
+          await syncTasksToServiceWorker();
+          showToast('Notifications turned off.', 'info');
           return;
         }
 
-        if (!('Notification' in window)) {
-          setNotificationsEnabled(false);
-          updateNotificationUI();
-          showToast('Notifications are not supported in this browser.', 'error');
-          return;
+        if ('Notification' in window && Notification.permission === 'default') {
+          try {
+            await Notification.requestPermission();
+          } catch (_) {}
         }
 
-        let permission = Notification.permission;
-        if (permission === 'default') {
-          permission = await Notification.requestPermission();
-        }
+        await registerServiceWorker();
+        setNotificationsEnabled(true);
+        updateNotificationUI();
+        await syncTasksToServiceWorker();
+        showToast('Notifications enabled.', 'success');
+        checkDueRemindersForNotifications();
+      }
 
-        if (permission === 'granted') {
-          await registerServiceWorker();
-          setNotificationsEnabled(true);
-          updateNotificationUI();
-          showToast('Notifications enabled.', 'success');
-          await triggerDeviceNotification(
-            'NotePro Notifications Enabled',
-            'You will receive alerts for due, scheduled, and urgent tasks.'
-          );
-        } else {
-          setNotificationsEnabled(false);
-          updateNotificationUI();
-          showToast('Notification permission was not granted.', 'error');
+      function getEarlyOffsetMinutes(earlyReminder) {
+        switch (earlyReminder) {
+          case '5m': return 5;
+          case '15m': return 15;
+          case '1h': return 60;
+          case '1d': return 24 * 60;
+          default: return 0;
         }
       }
 
       function checkDueRemindersForNotifications() {
         if (!state.data || !isNotificationsEnabled()) return;
-        if (!('Notification' in window) || Notification.permission !== 'granted') return;
 
-        const today = getTodayISO();
-        const now = new Date();
-        const nowMinutes = now.getHours() * 60 + now.getMinutes();
+        const nowMs = Date.now();
 
         state.data.tasks.forEach((task) => {
           if (task.completed || !task.hasDate || !task.dueDate) return;
-          const alertKey = `notepro_notified_${state.userEmail}_${task.id}_${task.dueDate}_${task.dueTime || 'allday'}`;
-          if (localStorage.getItem(alertKey)) return;
 
-          let shouldAlert = false;
-          if (task.dueDate < today) {
-            shouldAlert = true;
-          } else if (task.dueDate === today) {
-            if (task.hasTime && task.dueTime) {
-              const [hh, mm] = task.dueTime.split(':').map(Number);
-              const taskMins = (hh || 0) * 60 + (mm || 0);
-              if (nowMinutes >= taskMins) {
-                shouldAlert = true;
-              }
-            } else {
-              shouldAlert = true;
-            }
+          const baseDate = parseISODateLocal(task.dueDate);
+          if (task.hasTime && task.dueTime) {
+            const [hh, mm] = task.dueTime.split(':').map(Number);
+            baseDate.setHours(hh || 0, mm || 0, 0, 0);
+          } else {
+            baseDate.setHours(9, 0, 0, 0);
           }
 
-          if (shouldAlert) {
+          const earlyMins = getEarlyOffsetMinutes(task.earlyReminder);
+          const triggerMs = baseDate.getTime() - earlyMins * 60 * 1000;
+
+          if (nowMs >= triggerMs) {
+            const alertKey = `notepro_notified_${state.userEmail}_${task.id}_${task.dueDate}_${task.dueTime || 'allday'}_${task.earlyReminder || 'none'}`;
+            if (localStorage.getItem(alertKey)) return;
             localStorage.setItem(alertKey, '1');
+
             triggerDeviceNotification(
               task.urgent ? `Urgent: ${task.title}` : `Reminder: ${task.title}`,
               task.notes || `Due ${task.dueDate}${task.dueTime ? ' at ' + task.dueTime : ''}`,
@@ -1818,20 +1959,24 @@
           console.warn('LocalStorage error:', err);
         }
 
+        await syncTasksToServiceWorker();
+
         const fb = window.__firebaseApp;
         if (fb && fb.db) {
           try {
             const userKey = sanitizeEmailKey(cleanEmail);
-            await fb.set(fb.ref(fb.db, `workspaces/${userKey}`), state.data);
+            await withTimeout(fb.set(fb.ref(fb.db, `workspaces/${userKey}`), state.data), 4500);
 
-            // Also publish shared projects so collaborators can read/write
             for (const proj of state.data.projects) {
               const projTasks = state.data.tasks.filter((t) => t.projectId === proj.id);
-              await fb.set(fb.ref(fb.db, `sharedProjects/${proj.id}`), {
-                project: proj,
-                tasks: projTasks,
-                updatedAt: state.data.updatedAt
-              });
+              await withTimeout(
+                fb.set(fb.ref(fb.db, `sharedProjects/${proj.id}`), {
+                  project: proj,
+                  tasks: projTasks,
+                  updatedAt: state.data.updatedAt
+                }),
+                4500
+              );
             }
             updateSyncBadge('Synced with Firebase');
           } catch (err) {
@@ -1863,8 +2008,8 @@
         if (fb && fb.db) {
           try {
             const userKey = sanitizeEmailKey(cleanEmail);
-            const snap = await fb.get(fb.ref(fb.db, `workspaces/${userKey}`));
-            if (snap.exists()) {
+            const snap = await withTimeout(fb.get(fb.ref(fb.db, `workspaces/${userKey}`)), 5000, null);
+            if (snap && snap.exists()) {
               const cloudData = snap.val();
               if (!loaded || new Date(cloudData.updatedAt || 0) >= new Date(loaded.updatedAt || 0)) {
                 loaded = cloudData;
@@ -1877,11 +2022,10 @@
 
         const workspace = normalizeWorkspaceData(loaded, cleanEmail);
 
-        // Merge any shared projects where this user's email is listed as a collaborator
         if (fb && fb.db) {
           try {
-            const sharedSnap = await fb.get(fb.ref(fb.db, 'sharedProjects'));
-            if (sharedSnap.exists()) {
+            const sharedSnap = await withTimeout(fb.get(fb.ref(fb.db, 'sharedProjects')), 5000, null);
+            if (sharedSnap && sharedSnap.exists()) {
               const sharedMap = sharedSnap.val() || {};
               Object.values(sharedMap).forEach((entry) => {
                 const proj = entry?.project;
@@ -1910,12 +2054,13 @@
         }
 
         state.data = workspace;
-        await persistUserData();
+        persistUserData();
       }
 
       // Auth Handlers
       function setAuthRegisterMode(register) {
         state.isRegisterMode = register;
+        setAuthInlineError('');
         const confirmWrap = document.getElementById('auth-confirm-password-wrap');
         const confirmInput = document.getElementById('auth-confirm-password');
         const submitBtn = document.getElementById('auth-submit-btn');
@@ -1935,40 +2080,72 @@
         }
       }
 
+      function setAuthSubmitting(submitting) {
+        state.isAuthenticating = submitting;
+        const submitBtn = document.getElementById('auth-submit-btn');
+        if (!submitBtn) return;
+        submitBtn.disabled = submitting;
+        if (submitting) {
+          submitBtn.textContent = state.isRegisterMode ? 'Creating account...' : 'Signing in...';
+        } else {
+          submitBtn.textContent = state.isRegisterMode ? 'Create Account' : 'Sign In';
+        }
+      }
+
       async function handleAuthSubmit(e) {
         e.preventDefault();
+        if (state.isAuthenticating) return;
+        setAuthInlineError('');
+
         const email = document.getElementById('auth-email').value.trim().toLowerCase();
         const password = document.getElementById('auth-password').value;
         const confirmPassword = document.getElementById('auth-confirm-password').value;
 
         if (!email || !password) {
-          showToast('Please enter email and password.', 'error');
+          const msg = 'Please enter email and password.';
+          setAuthInlineError(msg);
+          showToast(msg, 'error');
           return;
         }
 
         if (state.isRegisterMode && password !== confirmPassword) {
-          showToast('Passwords do not match.', 'error');
+          const msg = 'Passwords do not match.';
+          setAuthInlineError(msg);
+          showToast(msg, 'error');
           return;
         }
 
-        const fb = window.__firebaseApp;
-        if (fb && fb.auth) {
-          try {
-            if (state.isRegisterMode) {
-              await fb.createUserWithEmailAndPassword(fb.auth, email, password);
-            } else {
-              await fb.signInWithEmailAndPassword(fb.auth, email, password);
-            }
-          } catch (err) {
-            showToast(err.message || 'Authentication failed.', 'error');
-            return;
-          }
-        }
+        setAuthSubmitting(true);
 
-        localStorage.setItem(SESSION_KEY, JSON.stringify({ email, loggedInAt: Date.now() }));
-        state.userEmail = email;
-        await loadUserData(email);
-        enterAppView();
+        try {
+          const fb = await waitForFirebaseReady(4500);
+          let uid = sanitizeEmailKey(email);
+          const wasRegister = state.isRegisterMode;
+
+          if (fb && fb.auth) {
+            const cred = wasRegister
+              ? await fb.createUserWithEmailAndPassword(fb.auth, email, password)
+              : await fb.signInWithEmailAndPassword(fb.auth, email, password);
+            if (cred?.user?.uid) {
+              uid = cred.user.uid;
+            }
+          } else {
+            throw new Error('Unable to connect to authentication service. Check your internet connection.');
+          }
+
+          localStorage.setItem(SESSION_KEY, JSON.stringify({ email, uid, loggedInAt: Date.now() }));
+          state.userEmail = email;
+          state.userUid = uid;
+
+          await loadUserData(email);
+          enterAppView();
+        } catch (err) {
+          const friendly = formatFirebaseAuthError(err);
+          setAuthInlineError(friendly);
+          showToast(friendly, 'error');
+        } finally {
+          setAuthSubmitting(false);
+        }
       }
 
       async function handleSignOut() {
@@ -1980,6 +2157,7 @@
         }
         localStorage.removeItem(SESSION_KEY);
         state.userEmail = null;
+        state.userUid = null;
         state.data = null;
         document.getElementById('app-shell').classList.add('hidden');
         document.getElementById('auth-screen').classList.remove('hidden');
@@ -1999,10 +2177,11 @@
         }
 
         renderAll();
+        syncTasksToServiceWorker();
         checkDueRemindersForNotifications();
       }
 
-      // Project Access Control Helpers ('owner' | 'edit' | 'view')
+      // Project Access Control Helpers
       function getProjectRole(project, email = state.userEmail) {
         if (!project || !email) return 'edit';
         const target = String(email).toLowerCase();
@@ -2050,7 +2229,6 @@
         const wasCompleted = Boolean(task.completed);
         task.completed = !wasCompleted;
 
-        // When completing a recurring task, keep the completed task intact and spawn the next occurrence
         if (!wasCompleted && task.repeatType && task.repeatType !== 'none') {
           const nextSchedule = computeNextOccurrence(task);
           if (nextSchedule) {
@@ -2153,7 +2331,7 @@
           const role = getProjectRole(proj);
 
           const row = document.createElement('div');
-          row.className = `group flex items-center justify-between px-2.5 py-2 rounded-xl cursor-pointer transition ${
+          row.className = `group flex items-center justify-between px-2.5 py-2.5 rounded-xl cursor-pointer transition ${
             isSelected ? 'bg-ios-card text-ios-textPrimary font-semibold' : 'text-ios-textPrimary/85 hover:bg-ios-card/60'
           }`;
           row.innerHTML = `
@@ -2166,12 +2344,12 @@
               <span class="text-sm truncate">${escapeHtml(proj.name)}</span>
               ${role === 'view' ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-ios-card text-ios-textSecondary shrink-0">View</span>' : ''}
             </div>
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 shrink-0">
               <span class="text-xs font-semibold text-ios-textSecondary">${openCount}</span>
               <button
                 type="button"
                 title="Edit Project"
-                class="edit-proj-btn opacity-0 group-hover:opacity-100 p-1 rounded-md text-ios-textSecondary hover:text-ios-textPrimary hover:bg-ios-cardHover transition"
+                class="edit-proj-btn opacity-70 lg:opacity-0 lg:group-hover:opacity-100 p-1 rounded-md text-ios-textSecondary hover:text-ios-textPrimary hover:bg-ios-cardHover transition"
               >
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -2285,25 +2463,24 @@
         const urgentCount = tasks.filter((t) => !t.completed && t.urgent).length;
 
         const wrapper = document.createElement('div');
-        wrapper.className = 'space-y-6';
+        wrapper.className = 'space-y-5 w-full min-w-0';
 
-        // 1. Project % Progress Cards
         const projSection = document.createElement('div');
         projSection.className = 'space-y-3';
         projSection.innerHTML = `
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="text-base sm:text-lg font-bold tracking-tight text-ios-textPrimary">Project Completion Progress</h2>
-              <p class="text-xs text-ios-textSecondary">Click any project to open its tasks and subtasks</p>
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h2 class="text-base sm:text-lg font-bold tracking-tight text-ios-textPrimary truncate">Project Completion Progress</h2>
+              <p class="text-xs text-ios-textSecondary truncate">Tap any project to open tasks and subtasks</p>
             </div>
-            <button type="button" id="dash-add-project-btn" class="text-xs font-semibold text-ios-blue hover:opacity-80 transition">
+            <button type="button" id="dash-add-project-btn" class="text-xs font-semibold text-ios-blue hover:opacity-80 transition shrink-0">
               + Add Project
             </button>
           </div>
         `;
 
         const projGrid = document.createElement('div');
-        projGrid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5';
+        projGrid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3';
 
         projects.forEach((proj) => {
           const pTasks = tasks.filter((t) => t.projectId === proj.id);
@@ -2312,17 +2489,17 @@
           const role = getProjectRole(proj);
 
           const card = document.createElement('div');
-          card.className = 'bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-4 transition cursor-pointer flex flex-col justify-between gap-3.5';
+          card.className = 'bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-4 transition cursor-pointer flex flex-col justify-between gap-3 min-w-0';
           card.innerHTML = `
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <h3 class="text-base font-semibold text-ios-textPrimary truncate">${escapeHtml(proj.name)}</h3>
+            <div class="flex items-start justify-between gap-3 min-w-0">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 min-w-0">
+                  <h3 class="text-[15px] sm:text-base font-semibold text-ios-textPrimary truncate">${escapeHtml(proj.name)}</h3>
                   <span class="text-[10px] px-1.5 py-0.5 rounded bg-ios-card text-ios-textSecondary shrink-0">${role === 'view' ? 'View Only' : 'Edit'}</span>
                 </div>
                 <p class="text-xs text-ios-textSecondary truncate mt-0.5">${escapeHtml(proj.description || 'Project')}</p>
               </div>
-              <span class="text-2xl font-bold text-ios-blue tabular-nums shrink-0">${pct}%</span>
+              <span class="text-xl sm:text-2xl font-bold text-ios-blue tabular-nums shrink-0">${pct}%</span>
             </div>
 
             <div>
@@ -2348,34 +2525,33 @@
         projSection.appendChild(projGrid);
         wrapper.appendChild(projSection);
 
-        // 2. Clickable KPI Cards: Overall Completion -> Completed, Today & Overdue -> Today, Urgent -> Urgent
         const kpiGrid = document.createElement('div');
-        kpiGrid.className = 'grid grid-cols-1 sm:grid-cols-3 gap-3';
+        kpiGrid.className = 'grid grid-cols-3 gap-2.5 sm:gap-3';
         kpiGrid.innerHTML = `
-          <button type="button" id="kpi-overall-btn" class="text-left bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-4 transition cursor-pointer">
-            <div class="text-xs text-ios-textSecondary font-medium">Overall Completion</div>
-            <div class="mt-1 flex items-baseline justify-between">
-              <span class="text-2xl font-bold text-ios-green">${completionRate}%</span>
-              <span class="text-xs text-ios-textSecondary">${completedTasks}/${totalTasks} tasks</span>
+          <button type="button" id="kpi-overall-btn" class="text-left bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-3 sm:p-4 transition cursor-pointer min-w-0">
+            <div class="text-[11px] sm:text-xs text-ios-textSecondary font-medium truncate">Completed</div>
+            <div class="mt-1 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5">
+              <span class="text-lg sm:text-2xl font-bold text-ios-green">${completionRate}%</span>
+              <span class="text-[11px] sm:text-xs text-ios-textSecondary truncate">${completedTasks}/${totalTasks}</span>
             </div>
             <div class="w-full h-1.5 bg-ios-card rounded-full overflow-hidden mt-2">
               <div class="h-full bg-ios-green rounded-full transition-all duration-500" style="width: ${completionRate}%"></div>
             </div>
           </button>
 
-          <button type="button" id="kpi-today-overdue-btn" class="text-left bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-4 transition cursor-pointer">
-            <div class="text-xs text-ios-textSecondary font-medium">Today &amp; Overdue</div>
-            <div class="mt-1 flex items-baseline justify-between">
-              <span class="text-2xl font-bold text-ios-orange">${overdueOrTodayCount}</span>
-              <span class="text-xs text-ios-textSecondary">View tasks →</span>
+          <button type="button" id="kpi-today-overdue-btn" class="text-left bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-3 sm:p-4 transition cursor-pointer min-w-0">
+            <div class="text-[11px] sm:text-xs text-ios-textSecondary font-medium truncate">Today &amp; Due</div>
+            <div class="mt-1 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5">
+              <span class="text-lg sm:text-2xl font-bold text-ios-orange">${overdueOrTodayCount}</span>
+              <span class="text-[11px] sm:text-xs text-ios-textSecondary truncate">View →</span>
             </div>
           </button>
 
-          <button type="button" id="kpi-urgent-btn" class="text-left bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-4 transition cursor-pointer">
-            <div class="text-xs text-ios-textSecondary font-medium">Urgent</div>
-            <div class="mt-1 flex items-baseline justify-between">
-              <span class="text-2xl font-bold text-ios-red">${urgentCount}</span>
-              <span class="text-xs text-ios-textSecondary">View tasks →</span>
+          <button type="button" id="kpi-urgent-btn" class="text-left bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-3 sm:p-4 transition cursor-pointer min-w-0">
+            <div class="text-[11px] sm:text-xs text-ios-textSecondary font-medium truncate">Urgent</div>
+            <div class="mt-1 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5">
+              <span class="text-lg sm:text-2xl font-bold text-ios-red">${urgentCount}</span>
+              <span class="text-[11px] sm:text-xs text-ios-textSecondary truncate">View →</span>
             </div>
           </button>
         `;
@@ -2408,25 +2584,25 @@
         const editable = canEditProject(proj);
 
         const banner = document.createElement('div');
-        banner.className = 'bg-ios-elevated border border-ios-separator rounded-iosLg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+        banner.className = 'bg-ios-elevated border border-ios-separator rounded-iosLg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 min-w-0';
         banner.innerHTML = `
-          <div class="flex items-center gap-3.5">
-            <span class="w-11 h-11 rounded-2xl bg-ios-card text-ios-textPrimary flex items-center justify-center shrink-0">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-ios-card text-ios-textPrimary flex items-center justify-center shrink-0">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
               </svg>
             </span>
-            <div>
-              <div class="flex items-center flex-wrap gap-2">
-                <h2 class="text-xl font-bold text-ios-textPrimary">${escapeHtml(proj.name)}</h2>
-                <span class="text-sm font-bold text-ios-blue">${pct}% done</span>
-                <span class="text-xs px-2 py-0.5 rounded-md bg-ios-card text-ios-textSecondary">${role === 'view' ? 'View Only' : 'Edit'}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center flex-wrap gap-1.5">
+                <h2 class="text-lg sm:text-xl font-bold text-ios-textPrimary truncate">${escapeHtml(proj.name)}</h2>
+                <span class="text-xs sm:text-sm font-bold text-ios-blue shrink-0">${pct}% done</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-md bg-ios-card text-ios-textSecondary shrink-0">${role === 'view' ? 'View Only' : 'Edit'}</span>
               </div>
-              <p class="text-xs text-ios-textSecondary mt-0.5">${escapeHtml(proj.description || 'Project tasks and subtasks')} (${doneCount}/${pTasks.length} completed)</p>
+              <p class="text-xs text-ios-textSecondary mt-0.5 truncate">${escapeHtml(proj.description || 'Project tasks and subtasks')} (${doneCount}/${pTasks.length} completed)</p>
             </div>
           </div>
 
-          <div class="flex items-center gap-2 self-end sm:self-center">
+          <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
             <button type="button" id="edit-current-project-btn" class="px-3 py-2 rounded-xl bg-ios-card hover:bg-ios-cardHover text-xs font-medium text-ios-textPrimary transition">
               Edit &amp; Share
             </button>
@@ -2449,13 +2625,13 @@
       function buildTasksListSection() {
         const filtered = getFilteredTasks();
         const section = document.createElement('div');
-        section.className = 'space-y-3';
+        section.className = 'space-y-3 w-full min-w-0';
 
         const activeProj = state.currentView === 'project' ? getProjectById(state.selectedProjectId) : null;
         const canAddHere = !activeProj || canEditProject(activeProj);
 
         const quickAddCard = document.createElement('div');
-        quickAddCard.className = 'bg-ios-elevated border border-ios-separator rounded-ios p-3 flex items-center gap-3';
+        quickAddCard.className = 'bg-ios-elevated border border-ios-separator rounded-ios p-2.5 sm:p-3 flex items-center gap-2.5 min-w-0';
         quickAddCard.innerHTML = `
           <button type="button" id="quick-open-detail-btn" class="w-8 h-8 rounded-full bg-ios-blue/15 text-ios-blue flex items-center justify-center shrink-0 hover:bg-ios-blue hover:text-white transition" title="Open Details">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
@@ -2466,8 +2642,8 @@
             id="quick-task-title-input"
             type="text"
             ${canAddHere ? '' : 'disabled'}
-            placeholder="${canAddHere ? 'Add a reminder / task... (Press Enter or click Details)' : 'View Only project — cannot add tasks'}"
-            class="flex-1 bg-transparent text-sm text-ios-textPrimary placeholder-ios-textSecondary focus:outline-none disabled:opacity-60"
+            placeholder="${canAddHere ? 'Add a reminder / task...' : 'View Only project'}"
+            class="flex-1 min-w-0 bg-transparent text-sm text-ios-textPrimary placeholder-ios-textSecondary focus:outline-none disabled:opacity-60"
           />
           <button type="button" id="quick-detail-modal-trigger" class="px-3 py-1.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-xs font-semibold text-ios-blue transition shrink-0">
             Details
@@ -2481,7 +2657,7 @@
           <span class="text-xs font-semibold uppercase tracking-wider text-ios-textSecondary">
             Tasks (${filtered.length})
           </span>
-          <span class="text-xs text-ios-textSecondary">Click a task to view or edit Details</span>
+          <span class="text-[11px] sm:text-xs text-ios-textSecondary">Tap task for Details</span>
         `;
         section.appendChild(headerRow);
 
@@ -2505,7 +2681,7 @@
             const hasRepeat = task.repeatType && task.repeatType !== 'none';
 
             const row = document.createElement('div');
-            row.className = `p-4 hover:bg-ios-card/50 transition cursor-pointer flex items-start gap-3.5 ${
+            row.className = `p-3.5 sm:p-4 hover:bg-ios-card/50 active:bg-ios-card/70 transition cursor-pointer flex items-start gap-3 min-w-0 ${
               task.completed ? 'opacity-65' : ''
             }`;
 
@@ -2522,7 +2698,7 @@
               <button
                 type="button"
                 aria-label="Toggle completed"
-                class="task-checkbox mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                class="task-checkbox mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
                   task.completed
                     ? 'bg-ios-blue border-ios-blue text-white'
                     : 'border-ios-textTertiary hover:border-ios-blue'
@@ -2530,15 +2706,15 @@
               >
                 ${
                   task.completed
-                    ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>'
+                    ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>'
                     : ''
                 }
               </button>
 
               <div class="flex-1 min-w-0">
                 <div class="flex items-center flex-wrap gap-1.5">
-                  ${task.urgent ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-ios-red text-white">URGENT</span>' : ''}
-                  <span class="text-[15px] font-medium ${task.completed ? 'line-through text-ios-textSecondary' : 'text-ios-textPrimary'}">
+                  ${task.urgent ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-ios-red text-white">URGENT</span>' : ''}
+                  <span class="text-[15px] font-medium break-words ${task.completed ? 'line-through text-ios-textSecondary' : 'text-ios-textPrimary'}">
                     ${escapeHtml(task.title)}
                   </span>
                   ${task.flagged ? '<span class="text-ios-orange text-xs" title="Flagged">⚑</span>' : ''}
@@ -2546,10 +2722,10 @@
 
                 ${task.notes ? `<p class="text-xs text-ios-textSecondary mt-1 line-clamp-1">${escapeHtml(task.notes)}</p>` : ''}
 
-                <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                <div class="mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
                   ${
                     proj
-                      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-ios-card text-ios-textPrimary/85 font-medium">
+                      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-ios-card text-ios-textPrimary/85 font-medium max-w-[140px] truncate">
                           ${escapeHtml(proj.name)}
                         </span>`
                       : ''
@@ -2574,7 +2750,7 @@
                   ${
                     subs.length > 0
                       ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-ios-card text-ios-textPrimary/85 font-medium">
-                          ☰ ${doneSubs}/${subs.length} subtasks
+                          ☰ ${doneSubs}/${subs.length}
                         </span>`
                       : ''
                   }
@@ -2584,68 +2760,13 @@
                   ${(task.tags || [])
                     .map((tag) => `<span class="text-ios-blue font-medium">#${escapeHtml(tag)}</span>`)
                     .join('')}
-
-                  ${task.hasLocation && task.location ? `<span class="text-ios-textSecondary">📍 ${escapeHtml(task.location)}</span>` : ''}
-                  ${task.hasMessage && task.messageContact ? `<span class="text-ios-green">💬 ${escapeHtml(task.messageContact)}</span>` : ''}
-                  ${task.image ? '<span class="text-ios-textSecondary font-medium">🖼 Image</span>' : ''}
                 </div>
-
-                ${
-                  subs.length > 0
-                    ? `<div class="mt-2.5 pl-3 border-l-2 border-ios-separator space-y-1">
-                        ${subs
-                          .map(
-                            (sub) => `
-                          <div class="subtask-inline-row flex items-center gap-2 text-xs py-0.5" data-sub-id="${sub.id}">
-                            <button type="button" class="subtask-toggle-btn w-3.5 h-3.5 rounded-xs border flex items-center justify-center ${
-                              sub.done ? 'bg-ios-green border-ios-green text-black' : 'border-ios-textTertiary'
-                            }">
-                              ${sub.done ? '✓' : ''}
-                            </button>
-                            <span class="${sub.done ? 'line-through text-ios-textTertiary' : 'text-ios-textPrimary/85'}">${escapeHtml(sub.title)}</span>
-                          </div>
-                        `
-                          )
-                          .join('')}
-                      </div>`
-                    : ''
-                }
-
-                ${
-                  task.image
-                    ? `<div class="mt-2.5">
-                        <img
-                          src="${task.image}"
-                          alt="${escapeHtml(task.title)}"
-                          class="h-24 w-auto rounded-xl object-cover border border-ios-separator"
-                          onerror="this.src='https://placehold.co/320x160/2C2C2E/FFFFFF?text=Task+Image'"
-                        />
-                      </div>`
-                    : ''
-                }
               </div>
             `;
 
-            row.querySelector('.task-checkbox').addEventListener('click', async (e) => {
+            row.querySelector('.task-checkbox').addEventListener('click', (e) => {
               e.stopPropagation();
-              await toggleTaskCompletion(task);
-            });
-
-            row.querySelectorAll('.subtask-toggle-btn').forEach((subBtn) => {
-              subBtn.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                if (!canEditProject(proj)) {
-                  showToast('This project is View Only for your account.', 'error');
-                  return;
-                }
-                const subId = subBtn.closest('.subtask-inline-row')?.dataset.subId;
-                const targetSub = (task.subtasks || []).find((s) => s.id === subId);
-                if (targetSub) {
-                  targetSub.done = !targetSub.done;
-                  await persistUserData();
-                  renderAll();
-                }
-              });
+              toggleTaskCompletion(task);
             });
 
             row.addEventListener('click', () => {
@@ -2659,198 +2780,136 @@
         section.appendChild(listCard);
 
         setTimeout(() => {
-          const input = document.getElementById('quick-task-title-input');
-          const detailBtn = document.getElementById('quick-detail-modal-trigger');
-          const plusBtn = document.getElementById('quick-open-detail-btn');
-
-          const createQuickTask = async () => {
-            if (!canAddHere) {
-              showToast('This project is View Only for your account.', 'error');
-              return;
-            }
-            const val = (input?.value || '').trim();
-            if (!val) {
-              openTaskDetailModal(null);
-              return;
-            }
-            const editableProj = state.data.projects.find((p) => canEditProject(p));
-            const targetProjId =
-              state.currentView === 'project' && state.selectedProjectId
-                ? state.selectedProjectId
-                : editableProj?.id || state.data.projects[0]?.id || 'proj-daily-life';
-
-            const newTask = {
-              id: 'task-' + Date.now(),
-              projectId: targetProjId,
-              title: val,
-              notes: '',
-              completed: false,
-              hasDate: state.currentView === 'today' || state.currentView === 'scheduled',
-              dueDate: state.currentView === 'today' ? getTodayISO() : state.currentView === 'scheduled' ? getOffsetDateISO(1) : '',
-              hasTime: false,
-              dueTime: '',
-              urgent: state.currentView === 'urgent',
-              repeatType: 'none',
-              customRepeat: { interval: 1, unit: 'day' },
-              earlyReminder: 'none',
-              tags: state.currentView === 'tag' && state.selectedTag ? [state.selectedTag] : [],
-              subtasks: [],
-              flagged: state.currentView === 'flagged',
-              priority: 'none',
-              hasLocation: false,
-              location: '',
-              hasMessage: false,
-              messageContact: '',
-              image: '',
-              createdAt: new Date().toISOString()
-            };
-
-            state.data.tasks.unshift(newTask);
-            input.value = '';
-            await persistUserData();
-            renderAll();
-            showToast('Reminder added.', 'success');
+          const quickInput = document.getElementById('quick-task-title-input');
+          const openDetailWithPrefill = () => {
+            const titleVal = quickInput ? quickInput.value.trim() : '';
+            if (quickInput) quickInput.value = '';
+            openTaskDetailModal(null, titleVal);
           };
 
-          input?.addEventListener('keydown', (e) => {
+          document.getElementById('quick-open-detail-btn')?.addEventListener('click', openDetailWithPrefill);
+          document.getElementById('quick-detail-modal-trigger')?.addEventListener('click', openDetailWithPrefill);
+          quickInput?.addEventListener('keydown', async (e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              createQuickTask();
+              const titleVal = quickInput.value.trim();
+              if (!titleVal) {
+                openTaskDetailModal(null, '');
+                return;
+              }
+              const targetProjId = state.currentView === 'project' && state.selectedProjectId
+                ? state.selectedProjectId
+                : (state.data.projects[0]?.id || 'proj-daily-life');
+              const proj = getProjectById(targetProjId);
+              if (!canEditProject(proj)) {
+                showToast('View Only project — cannot add tasks.', 'error');
+                return;
+              }
+
+              const newTask = {
+                id: 'task-' + Date.now(),
+                projectId: targetProjId,
+                title: titleVal,
+                notes: '',
+                completed: false,
+                hasDate: state.currentView === 'today' || state.currentView === 'scheduled',
+                dueDate: state.currentView === 'today' || state.currentView === 'scheduled' ? getTodayISO() : '',
+                hasTime: false,
+                dueTime: '',
+                urgent: state.currentView === 'urgent',
+                repeatType: 'none',
+                customRepeat: { interval: 3, unit: 'day' },
+                earlyReminder: 'none',
+                tags: state.currentView === 'tag' && state.selectedTag ? [state.selectedTag] : [],
+                subtasks: [],
+                flagged: state.currentView === 'flagged',
+                priority: 'none',
+                hasLocation: false,
+                location: '',
+                hasMessage: false,
+                messageContact: '',
+                image: '',
+                createdAt: new Date().toISOString()
+              };
+              state.data.tasks.unshift(newTask);
+              quickInput.value = '';
+              await persistUserData();
+              renderAll();
+              showToast('Reminder added.', 'success');
             }
-          });
-
-          detailBtn?.addEventListener('click', () => {
-            const draftTitle = (input?.value || '').trim();
-            openTaskDetailModal(null, draftTitle);
-          });
-
-          plusBtn?.addEventListener('click', () => {
-            const draftTitle = (input?.value || '').trim();
-            openTaskDetailModal(null, draftTitle);
           });
         }, 0);
 
         return section;
       }
 
-      // Mini Calendar & Repeat Controls
+      // Mini Calendar for Task Detail Modal
       function renderMiniCalendar() {
-        const selectedISO = document.getElementById('detail-date-input').value || getTodayISO();
-        const todayISO = getTodayISO();
-        const cursor = state.calendarCursorDate;
+        const grid = document.getElementById('mini-calendar-grid');
+        const label = document.getElementById('mini-calendar-month-label');
+        const dateInput = document.getElementById('detail-date-input');
+        const summary = document.getElementById('detail-date-summary');
+        if (!grid || !label) return;
+
+        const cursor = state.calendarCursorDate || new Date();
         const year = cursor.getFullYear();
         const month = cursor.getMonth();
+        label.textContent = cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
-        const monthNames = [
-          'January', 'February', 'March', 'April', 'May', 'June',
-          'July', 'August', 'September', 'October', 'November', 'December'
-        ];
-        document.getElementById('mini-calendar-month-label').textContent = `${monthNames[month]} ${year}`;
-        document.getElementById('detail-date-summary').textContent = selectedISO;
+        const selectedISO = dateInput.value || getTodayISO();
+        const todayISO = getTodayISO();
 
-        const firstDayOfMonth = new Date(year, month, 1);
-        const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-        const grid = document.getElementById('mini-calendar-grid');
-        grid.innerHTML = '';
-
-        for (let i = 0; i < startOffset; i++) {
-          const emptyCell = document.createElement('div');
-          emptyCell.className = 'h-8';
-          grid.appendChild(emptyCell);
+        if (document.getElementById('detail-date-toggle').checked && selectedISO) {
+          summary.textContent = selectedISO;
+          summary.classList.remove('hidden');
+        } else {
+          summary.classList.add('hidden');
         }
 
-        for (let day = 1; day <= daysInMonth; day++) {
-          const cellISO = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-          const isSelected = cellISO === selectedISO;
-          const isToday = cellISO === todayISO;
+        const firstDay = new Date(year, month, 1);
+        const startOffset = (firstDay.getDay() + 6) % 7;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        grid.innerHTML = '';
+        for (let i = 0; i < startOffset; i++) {
+          const empty = document.createElement('span');
+          grid.appendChild(empty);
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const cellDate = new Date(year, month, d);
+          const iso = formatISODateLocal(cellDate);
+          const isSelected = iso === selectedISO;
+          const isToday = iso === todayISO;
 
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.textContent = day;
-          btn.className = `h-8 w-8 mx-auto rounded-full flex items-center justify-center font-medium transition ${
+          btn.textContent = String(d);
+          btn.className = `h-8 rounded-full text-xs font-medium transition ${
             isSelected
-              ? 'bg-ios-blue text-white font-bold shadow-xs'
+              ? 'bg-ios-blue text-white font-bold'
               : isToday
-              ? 'text-ios-blue font-bold ring-1 ring-ios-blue/50'
+              ? 'text-ios-blue font-bold bg-ios-blue/15'
               : 'text-ios-textPrimary hover:bg-ios-card'
           }`;
-
           btn.addEventListener('click', () => {
-            document.getElementById('detail-date-input').value = cellISO;
+            dateInput.value = iso;
             renderMiniCalendar();
           });
-
           grid.appendChild(btn);
         }
-      }
-
-      function syncDateDependentSections() {
-        const hasDate = document.getElementById('detail-date-toggle').checked;
-        document.getElementById('detail-date-picker-row').classList.toggle('hidden', !hasDate);
-        document.getElementById('detail-repeat-section').classList.toggle('hidden', !hasDate);
-        document.getElementById('detail-date-summary').classList.toggle('hidden', !hasDate);
-
-        if (hasDate) {
-          const currentVal = document.getElementById('detail-date-input').value || getTodayISO();
-          document.getElementById('detail-date-input').value = currentVal;
-          state.calendarCursorDate = parseISODateLocal(currentVal);
-          renderMiniCalendar();
-        }
-      }
-
-      function openRepeatPopover() {
-        const menu = document.getElementById('repeat-popover-menu');
-        menu.innerHTML = '';
-
-        REPEAT_OPTIONS.forEach((opt) => {
-          const isSelected = state.draftRepeatType === opt.id;
-          const item = document.createElement('button');
-          item.type = 'button';
-          item.className = `w-full px-4 py-3 flex items-center gap-3 text-left text-[15px] transition ${
-            isSelected ? 'font-semibold text-ios-textPrimary bg-ios-blue/15' : 'text-ios-textPrimary hover:bg-ios-card/60'
-          }`;
-          item.innerHTML = `
-            <span class="w-4 text-center text-ios-textPrimary font-bold">${isSelected ? '✓' : ''}</span>
-            <span>${escapeHtml(opt.label)}</span>
-          `;
-
-          item.addEventListener('click', () => {
-            state.draftRepeatType = opt.id;
-            updateRepeatUI();
-            closeRepeatPopover();
-          });
-
-          menu.appendChild(item);
-        });
-
-        document.getElementById('repeat-popover-backdrop').classList.remove('hidden');
-      }
-
-      function closeRepeatPopover() {
-        document.getElementById('repeat-popover-backdrop').classList.add('hidden');
-      }
-
-      function updateRepeatUI() {
-        const customBox = document.getElementById('detail-custom-repeat-box');
-        const isCustom = state.draftRepeatType === 'custom';
-        customBox.classList.toggle('hidden', !isCustom);
-
-        const customSpec = {
-          interval: Number(document.getElementById('detail-custom-repeat-interval').value) || 1,
-          unit: document.getElementById('detail-custom-repeat-unit').value || 'day'
-        };
-        document.getElementById('detail-repeat-value-label').textContent = getRepeatLabel(
-          state.draftRepeatType,
-          customSpec
-        );
       }
 
       // Task Detail Modal
       function openTaskDetailModal(taskId = null, prefillTitle = '') {
         state.editingTaskId = taskId;
+        const modal = document.getElementById('task-detail-modal');
+        const heading = document.getElementById('task-modal-heading');
+        const deleteBtn = document.getElementById('detail-delete-task-btn');
+
         const existing = taskId ? state.data.tasks.find((t) => t.id === taskId) : null;
+        const defaultProjId = existing?.projectId ||
+          (state.currentView === 'project' && state.selectedProjectId ? state.selectedProjectId : state.data.projects[0]?.id);
 
         const projSelect = document.getElementById('detail-project-select');
         projSelect.innerHTML = '';
@@ -2858,35 +2917,32 @@
           const opt = document.createElement('option');
           opt.value = p.id;
           opt.textContent = p.name;
+          opt.className = 'bg-ios-elevated text-ios-textPrimary';
+          if (p.id === defaultProjId) opt.selected = true;
           projSelect.appendChild(opt);
         });
 
-        const defaultProjId =
-          existing?.projectId ||
-          (state.currentView === 'project' && state.selectedProjectId
-            ? state.selectedProjectId
-            : state.data.projects[0]?.id || '');
-        projSelect.value = defaultProjId;
+        heading.textContent = existing ? 'Details' : 'New Reminder';
+        deleteBtn.classList.toggle('hidden', !existing);
 
         document.getElementById('detail-task-title').value = existing ? existing.title : prefillTitle;
-        document.getElementById('detail-task-notes').value = existing ? existing.notes || '' : '';
+        document.getElementById('detail-task-notes').value = existing ? (existing.notes || '') : '';
 
-        const hasDate = existing
-          ? Boolean(existing.hasDate)
-          : state.currentView === 'today' || state.currentView === 'scheduled';
-        const hasTime = existing ? Boolean(existing.hasTime) : false;
-        const urgent = existing ? Boolean(existing.urgent) : state.currentView === 'urgent';
-
+        const hasDate = existing ? Boolean(existing.hasDate) : (state.currentView === 'today' || state.currentView === 'scheduled');
+        const dueDate = existing?.dueDate || getTodayISO();
         document.getElementById('detail-date-toggle').checked = hasDate;
-        document.getElementById('detail-date-input').value =
-          existing?.dueDate || (state.currentView === 'scheduled' ? getOffsetDateISO(1) : getTodayISO());
-        syncDateDependentSections();
+        document.getElementById('detail-date-input').value = dueDate;
+        state.calendarCursorDate = parseISODateLocal(dueDate);
+        document.getElementById('detail-date-picker-row').classList.toggle('hidden', !hasDate);
+        document.getElementById('detail-repeat-section').classList.toggle('hidden', !hasDate);
+        renderMiniCalendar();
 
+        const hasTime = existing ? Boolean(existing.hasTime) : false;
         document.getElementById('detail-time-toggle').checked = hasTime;
         document.getElementById('detail-time-input').value = existing?.dueTime || '09:00';
         document.getElementById('detail-time-picker-row').classList.toggle('hidden', !hasTime);
 
-        document.getElementById('detail-urgent-toggle').checked = urgent;
+        document.getElementById('detail-urgent-toggle').checked = existing ? Boolean(existing.urgent) : (state.currentView === 'urgent');
 
         state.draftRepeatType = existing?.repeatType || 'none';
         state.draftCustomRepeat = {
@@ -2895,100 +2951,96 @@
         };
         document.getElementById('detail-custom-repeat-interval').value = state.draftCustomRepeat.interval;
         document.getElementById('detail-custom-repeat-unit').value = state.draftCustomRepeat.unit;
+        document.getElementById('detail-custom-repeat-box').classList.toggle('hidden', state.draftRepeatType !== 'custom');
+        document.getElementById('detail-repeat-value-label').textContent = getRepeatLabel(state.draftRepeatType, state.draftCustomRepeat);
+
         document.getElementById('detail-early-reminder-select').value = existing?.earlyReminder || 'none';
-        updateRepeatUI();
 
         state.draftTags = existing && Array.isArray(existing.tags) ? [...existing.tags] : [];
-        state.draftSubtasks =
-          existing && Array.isArray(existing.subtasks)
-            ? existing.subtasks.map((s) => ({ ...s }))
-            : [];
-        state.draftImage = existing?.image || '';
-
         renderDraftTags();
-        renderDraftSubtasks();
-        renderDraftImage();
 
-        document.getElementById('detail-flag-toggle').checked = existing
-          ? Boolean(existing.flagged)
-          : state.currentView === 'flagged';
+        state.draftSubtasks = existing && Array.isArray(existing.subtasks)
+          ? existing.subtasks.map((s) => ({ ...s }))
+          : [];
+        renderDraftSubtasks();
+
+        document.getElementById('detail-flag-toggle').checked = existing ? Boolean(existing.flagged) : (state.currentView === 'flagged');
         document.getElementById('detail-priority-select').value = existing?.priority || 'none';
 
         const hasLoc = existing ? Boolean(existing.hasLocation) : false;
-        const hasMsg = existing ? Boolean(existing.hasMessage) : false;
-
         document.getElementById('detail-location-toggle').checked = hasLoc;
         document.getElementById('detail-location-input').value = existing?.location || '';
         document.getElementById('detail-location-row').classList.toggle('hidden', !hasLoc);
 
+        const hasMsg = existing ? Boolean(existing.hasMessage) : false;
         document.getElementById('detail-message-toggle').checked = hasMsg;
         document.getElementById('detail-message-contact').value = existing?.messageContact || '';
         document.getElementById('detail-message-row').classList.toggle('hidden', !hasMsg);
 
-        document.getElementById('detail-delete-task-btn').classList.toggle('hidden', !existing);
+        state.draftImage = existing?.image || '';
+        updateDraftImagePreview();
 
-        const modal = document.getElementById('task-detail-modal');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
       }
 
       function closeTaskDetailModal() {
-        closeRepeatPopover();
         const modal = document.getElementById('task-detail-modal');
         modal.classList.add('hidden');
         modal.classList.remove('flex');
-        state.editingTaskId = null;
+        document.getElementById('repeat-popover-backdrop').classList.add('hidden');
       }
 
       function renderDraftTags() {
         const preview = document.getElementById('detail-tags-preview');
+        const chipsBox = document.getElementById('detail-selected-tags-chips');
         preview.textContent = state.draftTags.length > 0 ? state.draftTags.map((t) => `#${t}`).join(' ') : '';
+        chipsBox.innerHTML = '';
 
-        const chips = document.getElementById('detail-selected-tags-chips');
-        chips.innerHTML = '';
-        state.draftTags.forEach((tag) => {
-          const span = document.createElement('span');
-          span.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-ios-blue/20 text-ios-blue text-xs font-medium';
-          span.innerHTML = `#${escapeHtml(tag)} <button type="button" class="hover:opacity-75 font-bold">×</button>`;
-          span.querySelector('button').addEventListener('click', () => {
-            state.draftTags = state.draftTags.filter((t) => t !== tag);
+        state.draftTags.forEach((tag, idx) => {
+          const chip = document.createElement('span');
+          chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-ios-blue/15 text-ios-blue text-xs font-medium';
+          chip.innerHTML = `
+            <span>#${escapeHtml(tag)}</span>
+            <button type="button" class="hover:text-ios-red font-bold">×</button>
+          `;
+          chip.querySelector('button').addEventListener('click', () => {
+            state.draftTags.splice(idx, 1);
             renderDraftTags();
           });
-          chips.appendChild(span);
+          chipsBox.appendChild(chip);
         });
       }
 
       function renderDraftSubtasks() {
-        document.getElementById('detail-subtasks-count').textContent = state.draftSubtasks.length;
-        const list = document.getElementById('detail-subtasks-list');
-        list.innerHTML = '';
+        const countEl = document.getElementById('detail-subtasks-count');
+        const listEl = document.getElementById('detail-subtasks-list');
+        countEl.textContent = String(state.draftSubtasks.length);
+        listEl.innerHTML = '';
 
         state.draftSubtasks.forEach((sub, idx) => {
-          const item = document.createElement('div');
-          item.className = 'flex items-center justify-between gap-2 bg-ios-card px-3 py-2 rounded-lg';
-          item.innerHTML = `
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <input type="checkbox" ${sub.done ? 'checked' : ''} class="rounded bg-ios-elevated border-ios-separator text-ios-green focus:ring-0" />
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-ios-card px-3 py-2 rounded-lg';
+          row.innerHTML = `
+            <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+              <input type="checkbox" ${sub.done ? 'checked' : ''} class="rounded text-ios-blue" />
               <span class="text-xs truncate ${sub.done ? 'line-through text-ios-textSecondary' : 'text-ios-textPrimary'}">${escapeHtml(sub.title)}</span>
-            </div>
+            </label>
             <button type="button" class="text-xs text-ios-textSecondary hover:text-ios-red px-1">✕</button>
           `;
-
-          item.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
+          row.querySelector('input').addEventListener('change', (e) => {
             state.draftSubtasks[idx].done = e.target.checked;
             renderDraftSubtasks();
           });
-
-          item.querySelector('button').addEventListener('click', () => {
+          row.querySelector('button').addEventListener('click', () => {
             state.draftSubtasks.splice(idx, 1);
             renderDraftSubtasks();
           });
-
-          list.appendChild(item);
+          listEl.appendChild(row);
         });
       }
 
-      function renderDraftImage() {
+      function updateDraftImagePreview() {
         const box = document.getElementById('detail-image-preview-box');
         const img = document.getElementById('detail-image-preview');
         if (state.draftImage) {
@@ -3000,95 +3052,94 @@
         }
       }
 
-      async function saveTaskFromDetailModal() {
+      function openRepeatPopover() {
+        const backdrop = document.getElementById('repeat-popover-backdrop');
+        const menu = document.getElementById('repeat-popover-menu');
+        menu.innerHTML = '';
+
+        REPEAT_OPTIONS.forEach((opt) => {
+          const isSelected = state.draftRepeatType === opt.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full px-4 py-3 flex items-center justify-between text-left text-[15px] text-ios-textPrimary hover:bg-ios-card/70 transition';
+          btn.innerHTML = `
+            <span>${escapeHtml(opt.label)}</span>
+            ${isSelected ? '<span class="text-ios-blue font-bold">✓</span>' : ''}
+          `;
+          btn.addEventListener('click', () => {
+            state.draftRepeatType = opt.id;
+            document.getElementById('detail-custom-repeat-box').classList.toggle('hidden', opt.id !== 'custom');
+            document.getElementById('detail-repeat-value-label').textContent = getRepeatLabel(state.draftRepeatType, state.draftCustomRepeat);
+            backdrop.classList.add('hidden');
+          });
+          menu.appendChild(btn);
+        });
+
+        backdrop.classList.remove('hidden');
+      }
+
+      async function saveTaskFromModal() {
         const title = document.getElementById('detail-task-title').value.trim();
         if (!title) {
-          showToast('Please enter a task title.', 'error');
-          document.getElementById('detail-task-title').focus();
+          showToast('Please enter a reminder title.', 'error');
           return;
         }
 
         const projectId = document.getElementById('detail-project-select').value;
-        const targetProj = getProjectById(projectId);
-        if (!canEditProject(targetProj)) {
-          showToast('This project is View Only for your account.', 'error');
+        const proj = getProjectById(projectId);
+        if (!canEditProject(proj)) {
+          showToast('Selected project is View Only.', 'error');
           return;
         }
 
         const hasDate = document.getElementById('detail-date-toggle').checked;
         const dueDate = hasDate ? (document.getElementById('detail-date-input').value || getTodayISO()) : '';
         const hasTime = document.getElementById('detail-time-toggle').checked;
-        const dueTime = hasTime ? document.getElementById('detail-time-input').value : '';
-        const urgent = document.getElementById('detail-urgent-toggle').checked;
-        const repeatType = hasDate ? state.draftRepeatType : 'none';
-        const customRepeat = {
-          interval: Math.max(1, Number(document.getElementById('detail-custom-repeat-interval').value) || 1),
-          unit: document.getElementById('detail-custom-repeat-unit').value || 'day'
+        const dueTime = hasTime ? (document.getElementById('detail-time-input').value || '09:00') : '';
+
+        const customInterval = Math.max(1, Number(document.getElementById('detail-custom-repeat-interval').value) || 1);
+        const customUnit = document.getElementById('detail-custom-repeat-unit').value || 'day';
+
+        const taskPayload = {
+          projectId,
+          title,
+          notes: document.getElementById('detail-task-notes').value.trim(),
+          hasDate,
+          dueDate,
+          hasTime,
+          dueTime,
+          urgent: document.getElementById('detail-urgent-toggle').checked,
+          repeatType: hasDate ? state.draftRepeatType : 'none',
+          customRepeat: { interval: customInterval, unit: customUnit },
+          earlyReminder: document.getElementById('detail-early-reminder-select').value,
+          tags: [...state.draftTags],
+          subtasks: state.draftSubtasks.map((s) => ({ ...s })),
+          flagged: document.getElementById('detail-flag-toggle').checked,
+          priority: document.getElementById('detail-priority-select').value,
+          hasLocation: document.getElementById('detail-location-toggle').checked,
+          location: document.getElementById('detail-location-input').value.trim(),
+          hasMessage: document.getElementById('detail-message-toggle').checked,
+          messageContact: document.getElementById('detail-message-contact').value.trim(),
+          image: state.draftImage
         };
-        const earlyReminder = hasDate ? document.getElementById('detail-early-reminder-select').value : 'none';
-        const flagged = document.getElementById('detail-flag-toggle').checked;
-        const priority = document.getElementById('detail-priority-select').value;
-        const hasLocation = document.getElementById('detail-location-toggle').checked;
-        const location = hasLocation ? document.getElementById('detail-location-input').value.trim() : '';
-        const hasMessage = document.getElementById('detail-message-toggle').checked;
-        const messageContact = hasMessage ? document.getElementById('detail-message-contact').value.trim() : '';
-        const notes = document.getElementById('detail-task-notes').value.trim();
 
         if (state.editingTaskId) {
           const idx = state.data.tasks.findIndex((t) => t.id === state.editingTaskId);
           if (idx !== -1) {
             state.data.tasks[idx] = {
               ...state.data.tasks[idx],
-              projectId,
-              title,
-              notes,
-              hasDate,
-              dueDate,
-              hasTime,
-              dueTime,
-              urgent,
-              repeatType,
-              customRepeat,
-              earlyReminder,
-              tags: [...state.draftTags],
-              subtasks: state.draftSubtasks.map((s) => ({ ...s })),
-              flagged,
-              priority,
-              hasLocation,
-              location,
-              hasMessage,
-              messageContact,
-              image: state.draftImage
+              ...taskPayload
             };
           }
-          showToast('Task updated.', 'success');
+          showToast('Reminder updated.', 'success');
         } else {
           state.data.tasks.unshift({
             id: 'task-' + Date.now(),
-            projectId,
-            title,
-            notes,
             completed: false,
-            hasDate,
-            dueDate,
-            hasTime,
-            dueTime,
-            urgent,
-            repeatType,
-            customRepeat,
-            earlyReminder,
-            tags: [...state.draftTags],
-            subtasks: state.draftSubtasks.map((s) => ({ ...s })),
-            flagged,
-            priority,
-            hasLocation,
-            location,
-            hasMessage,
-            messageContact,
-            image: state.draftImage,
-            createdAt: new Date().toISOString()
+            createdAt: new Date().toISOString(),
+            ...taskPayload
           });
-          showToast('Task created.', 'success');
+          showToast('Reminder created.', 'success');
         }
 
         closeTaskDetailModal();
@@ -3097,64 +3148,39 @@
         checkDueRemindersForNotifications();
       }
 
-      // Project Modal & Collaborator Permissions ('view' | 'edit')
-      function renderDraftCollaborators() {
-        const list = document.getElementById('collaborators-list');
-        list.innerHTML = '';
-
-        if (!state.draftCollaborators.length) {
-          list.innerHTML = '<div class="text-xs text-ios-textTertiary">No collaborators invited yet.</div>';
+      async function deleteEditingTask() {
+        if (!state.editingTaskId) return;
+        const task = state.data.tasks.find((t) => t.id === state.editingTaskId);
+        if (!task) return;
+        const proj = getProjectById(task.projectId);
+        if (!canEditProject(proj)) {
+          showToast('View Only project — cannot delete.', 'error');
           return;
         }
-
-        state.draftCollaborators.forEach((collab, idx) => {
-          const row = document.createElement('div');
-          row.className = 'flex items-center justify-between gap-2 bg-ios-card px-3 py-2 rounded-xl border border-ios-separator/60';
-          row.innerHTML = `
-            <span class="text-xs font-medium text-ios-textPrimary truncate">${escapeHtml(collab.email)}</span>
-            <div class="flex items-center gap-2 shrink-0">
-              <select class="collab-role-select bg-ios-elevated text-xs text-ios-textPrimary rounded-lg px-2 py-1 border border-ios-separator">
-                <option value="edit" ${collab.role === 'edit' ? 'selected' : ''}>Edit</option>
-                <option value="view" ${collab.role === 'view' ? 'selected' : ''}>View Only</option>
-              </select>
-              <button type="button" class="remove-collab-btn text-xs text-ios-red hover:opacity-80 px-1">✕</button>
-            </div>
-          `;
-
-          row.querySelector('.collab-role-select').addEventListener('change', (e) => {
-            state.draftCollaborators[idx].role = e.target.value === 'edit' ? 'edit' : 'view';
-          });
-
-          row.querySelector('.remove-collab-btn').addEventListener('click', () => {
-            state.draftCollaborators.splice(idx, 1);
-            renderDraftCollaborators();
-          });
-
-          list.appendChild(row);
-        });
+        state.data.tasks = state.data.tasks.filter((t) => t.id !== state.editingTaskId);
+        closeTaskDetailModal();
+        await persistUserData();
+        renderAll();
+        showToast('Reminder deleted.', 'info');
       }
 
+      // Project Modal & Collaborator Permissions
       function openProjectModal(projectId = null) {
         state.editingProjectId = projectId;
+        const modal = document.getElementById('project-modal');
+        const titleEl = document.getElementById('project-modal-title');
         const existing = projectId ? state.data.projects.find((p) => p.id === projectId) : null;
 
-        if (existing && !canEditProject(existing)) {
-          showToast('This project is View Only for your account.', 'error');
-          return;
-        }
-
-        document.getElementById('project-modal-title').textContent = existing ? 'Edit Project & Sharing' : 'New Project';
-        document.getElementById('project-name-input').value = existing?.name || '';
-        document.getElementById('project-desc-input').value = existing?.description || '';
+        titleEl.textContent = existing ? 'Edit Project & Sharing' : 'New Project';
+        document.getElementById('project-name-input').value = existing ? existing.name : '';
+        document.getElementById('project-desc-input').value = existing ? (existing.description || '') : '';
         document.getElementById('collaborator-email-input').value = '';
-        document.getElementById('collaborator-role-select').value = 'edit';
 
-        state.draftCollaborators = Array.isArray(existing?.collaborators)
-          ? existing.collaborators.map((c) => ({ email: c.email, role: c.role === 'edit' ? 'edit' : 'view' }))
+        state.draftCollaborators = existing && Array.isArray(existing.collaborators)
+          ? existing.collaborators.map((c) => ({ ...c }))
           : [];
-        renderDraftCollaborators();
+        renderCollaboratorsList();
 
-        const modal = document.getElementById('project-modal');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
       }
@@ -3163,37 +3189,72 @@
         const modal = document.getElementById('project-modal');
         modal.classList.add('hidden');
         modal.classList.remove('flex');
-        state.editingProjectId = null;
+      }
+
+      function renderCollaboratorsList() {
+        const listEl = document.getElementById('collaborators-list');
+        listEl.innerHTML = '';
+
+        if (state.draftCollaborators.length === 0) {
+          listEl.innerHTML = '<div class="text-xs text-ios-textSecondary">No collaborators added yet.</div>';
+          return;
+        }
+
+        state.draftCollaborators.forEach((c, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-ios-card px-3 py-2 rounded-xl';
+          row.innerHTML = `
+            <span class="text-xs font-medium text-ios-textPrimary truncate">${escapeHtml(c.email)}</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <select class="collab-role-select bg-ios-elevated text-ios-textPrimary text-xs rounded-lg px-2 py-1 border border-ios-separator">
+                <option value="edit" ${c.role === 'edit' ? 'selected' : ''}>Edit</option>
+                <option value="view" ${c.role !== 'edit' ? 'selected' : ''}>View Only</option>
+              </select>
+              <button type="button" class="text-xs text-ios-red hover:underline px-1">Remove</button>
+            </div>
+          `;
+          row.querySelector('.collab-role-select').addEventListener('change', (e) => {
+            state.draftCollaborators[idx].role = e.target.value;
+          });
+          row.querySelector('button').addEventListener('click', () => {
+            state.draftCollaborators.splice(idx, 1);
+            renderCollaboratorsList();
+          });
+          listEl.appendChild(row);
+        });
       }
 
       async function saveProjectFromModal() {
         const name = document.getElementById('project-name-input').value.trim();
-        const desc = document.getElementById('project-desc-input').value.trim();
         if (!name) {
           showToast('Please enter a project name.', 'error');
           return;
         }
+        const description = document.getElementById('project-desc-input').value.trim();
 
         if (state.editingProjectId) {
           const idx = state.data.projects.findIndex((p) => p.id === state.editingProjectId);
           if (idx !== -1) {
-            state.data.projects[idx].name = name;
-            state.data.projects[idx].description = desc;
-            state.data.projects[idx].collaborators = [...state.draftCollaborators];
+            state.data.projects[idx] = {
+              ...state.data.projects[idx],
+              name,
+              description,
+              collaborators: state.draftCollaborators.map((c) => ({ ...c }))
+            };
           }
-          showToast('Project updated.', 'success');
+          showToast('Project saved.', 'success');
         } else {
-          const newId = 'proj-' + Date.now();
-          state.data.projects.push({
-            id: newId,
+          const newProj = {
+            id: 'proj-' + Date.now(),
             ownerEmail: state.userEmail,
             name,
-            description: desc || 'Project tasks and subtasks',
-            collaborators: [...state.draftCollaborators],
+            description,
+            collaborators: state.draftCollaborators.map((c) => ({ ...c })),
             createdAt: new Date().toISOString()
-          });
+          };
+          state.data.projects.push(newProj);
           state.currentView = 'project';
-          state.selectedProjectId = newId;
+          state.selectedProjectId = newProj.id;
           showToast('Project created.', 'success');
         }
 
@@ -3203,60 +3264,37 @@
       }
 
       async function deleteProject(projectId) {
-        const proj = state.data.projects.find((p) => p.id === projectId);
-        if (!canEditProject(proj)) {
-          showToast('This project is View Only for your account.', 'error');
-          return;
-        }
         if (state.data.projects.length <= 1) {
           showToast('At least one project must remain.', 'error');
           return;
         }
         state.data.projects = state.data.projects.filter((p) => p.id !== projectId);
-        const fallbackId = state.data.projects[0].id;
-        state.data.tasks.forEach((t) => {
-          if (t.projectId === projectId) {
-            t.projectId = fallbackId;
-          }
-        });
+        state.data.tasks = state.data.tasks.filter((t) => t.projectId !== projectId);
         state.currentView = 'dashboard';
-        state.selectedProjectId = fallbackId;
+        state.selectedProjectId = state.data.projects[0]?.id || null;
         await persistUserData();
         renderAll();
         showToast('Project deleted.', 'info');
       }
 
-      // Settings Modal & Excel (.xlsx) Export/Import
-      function openSettingsModal() {
-        applyThemeMode(getSavedThemeMode());
-        updateNotificationUI();
-        const modal = document.getElementById('settings-modal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-
-      function closeSettingsModal() {
-        const modal = document.getElementById('settings-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-
-      function exportBackupToExcel() {
-        if (!state.data || typeof XLSX === 'undefined') {
-          showToast('Excel exporter is unavailable.', 'error');
+      // Excel (.xlsx) Export & Import
+      function exportWorkspaceToExcel() {
+        if (!window.XLSX || !state.data) {
+          showToast('Excel library not loaded.', 'error');
           return;
         }
+        const wb = XLSX.utils.book_new();
 
-        const projectRows = state.data.projects.map((p) => ({
+        const projectsRows = state.data.projects.map((p) => ({
           id: p.id,
+          ownerEmail: p.ownerEmail || state.userEmail,
           name: p.name,
           description: p.description || '',
-          ownerEmail: p.ownerEmail || state.userEmail,
-          collaboratorsJSON: JSON.stringify(p.collaborators || []),
+          collaboratorsJson: JSON.stringify(p.collaborators || []),
           createdAt: p.createdAt || ''
         }));
 
-        const taskRows = state.data.tasks.map((t) => ({
+        const tasksRows = state.data.tasks.map((t) => ({
           id: t.id,
           projectId: t.projectId,
           title: t.title,
@@ -3268,116 +3306,105 @@
           dueTime: t.dueTime || '',
           urgent: Boolean(t.urgent),
           repeatType: t.repeatType || 'none',
-          customRepeatInterval: t.customRepeat?.interval || 1,
-          customRepeatUnit: t.customRepeat?.unit || 'day',
+          customRepeatJson: JSON.stringify(t.customRepeat || { interval: 1, unit: 'day' }),
           earlyReminder: t.earlyReminder || 'none',
-          tags: (t.tags || []).join(', '),
-          subtasksJSON: JSON.stringify(t.subtasks || []),
+          tagsJson: JSON.stringify(t.tags || []),
+          subtasksJson: JSON.stringify(t.subtasks || []),
           flagged: Boolean(t.flagged),
           priority: t.priority || 'none',
           hasLocation: Boolean(t.hasLocation),
           location: t.location || '',
           hasMessage: Boolean(t.hasMessage),
           messageContact: t.messageContact || '',
-          image: t.image || '',
           createdAt: t.createdAt || ''
         }));
 
-        const wb = XLSX.utils.book_new();
-        const wsProjects = XLSX.utils.json_to_sheet(projectRows);
-        const wsTasks = XLSX.utils.json_to_sheet(taskRows);
-        XLSX.utils.book_append_sheet(wb, wsProjects, 'Projects');
-        XLSX.utils.book_append_sheet(wb, wsTasks, 'Tasks');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(projectsRows), 'Projects');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tasksRows), 'Tasks');
 
-        const fileName = `NotePro_Backup_${getTodayISO()}.xlsx`;
-        XLSX.writeFile(wb, fileName);
-        showToast(`Exported ${fileName}`, 'success');
+        XLSX.writeFile(wb, `NotePro_Backup_${getTodayISO()}.xlsx`);
+        showToast('Excel backup exported.', 'success');
       }
 
-      async function importBackupFromExcel(file) {
-        if (!file || typeof XLSX === 'undefined') return;
-        try {
-          const buffer = await file.arrayBuffer();
-          const wb = XLSX.read(buffer, { type: 'array' });
+      function importWorkspaceFromExcel(file) {
+        if (!window.XLSX || !file) return;
+        const reader = new FileReader();
+        reader.onload = async (evt) => {
+          try {
+            const wb = XLSX.read(evt.target.result, { type: 'array' });
+            const projSheet = wb.Sheets['Projects'];
+            const taskSheet = wb.Sheets['Tasks'];
 
-          const projSheet = wb.Sheets['Projects'];
-          const taskSheet = wb.Sheets['Tasks'];
+            if (!projSheet || !taskSheet) {
+              showToast('Invalid backup file: missing Projects or Tasks sheet.', 'error');
+              return;
+            }
 
-          const importedProjects = projSheet
-            ? XLSX.utils.sheet_to_json(projSheet).map((r, i) => {
-                let collabs = [];
-                try {
-                  collabs = r.collaboratorsJSON ? JSON.parse(r.collaboratorsJSON) : [];
-                } catch (_) {}
-                return {
-                  id: String(r.id || `proj-imp-${Date.now()}-${i}`),
-                  ownerEmail: String(r.ownerEmail || state.userEmail).toLowerCase(),
-                  name: String(r.name || `Project ${i + 1}`),
-                  description: String(r.description || ''),
-                  collaborators: Array.isArray(collabs) ? collabs : [],
-                  createdAt: String(r.createdAt || new Date().toISOString())
-                };
-              })
-            : state.data.projects;
+            const projRows = XLSX.utils.sheet_to_json(projSheet);
+            const taskRows = XLSX.utils.sheet_to_json(taskSheet);
 
-          const fallbackProjId = importedProjects[0]?.id || 'proj-daily-life';
+            const projects = projRows.map((r) => ({
+              id: String(r.id || 'proj-' + Math.random().toString(36).slice(2, 8)),
+              ownerEmail: String(r.ownerEmail || state.userEmail),
+              name: String(r.name || 'Imported Project'),
+              description: String(r.description || ''),
+              collaborators: JSON.parse(r.collaboratorsJson || '[]'),
+              createdAt: String(r.createdAt || new Date().toISOString())
+            }));
 
-          const importedTasks = taskSheet
-            ? XLSX.utils.sheet_to_json(taskSheet).map((r, i) => {
-                let subs = [];
-                try {
-                  subs = r.subtasksJSON ? JSON.parse(r.subtasksJSON) : [];
-                } catch (_) {}
-                const tags = String(r.tags || '')
-                  .split(',')
-                  .map((s) => s.trim().replace(/^#+/, ''))
-                  .filter(Boolean);
+            const tasks = taskRows.map((r) => ({
+              id: String(r.id || 'task-' + Math.random().toString(36).slice(2, 8)),
+              projectId: String(r.projectId || projects[0]?.id || 'proj-daily-life'),
+              title: String(r.title || 'Untitled Task'),
+              notes: String(r.notes || ''),
+              completed: Boolean(r.completed),
+              hasDate: Boolean(r.hasDate),
+              dueDate: String(r.dueDate || ''),
+              hasTime: Boolean(r.hasTime),
+              dueTime: String(r.dueTime || ''),
+              urgent: Boolean(r.urgent),
+              repeatType: String(r.repeatType || 'none'),
+              customRepeat: JSON.parse(r.customRepeatJson || '{"interval":1,"unit":"day"}'),
+              earlyReminder: String(r.earlyReminder || 'none'),
+              tags: JSON.parse(r.tagsJson || '[]'),
+              subtasks: JSON.parse(r.subtasksJson || '[]'),
+              flagged: Boolean(r.flagged),
+              priority: String(r.priority || 'none'),
+              hasLocation: Boolean(r.hasLocation),
+              location: String(r.location || ''),
+              hasMessage: Boolean(r.hasMessage),
+              messageContact: String(r.messageContact || ''),
+              image: '',
+              createdAt: String(r.createdAt || new Date().toISOString())
+            }));
 
-                return {
-                  id: String(r.id || `task-imp-${Date.now()}-${i}`),
-                  projectId: String(r.projectId || fallbackProjId),
-                  title: String(r.title || `Task ${i + 1}`),
-                  notes: String(r.notes || ''),
-                  completed: r.completed === true || String(r.completed).toLowerCase() === 'true',
-                  hasDate: r.hasDate === true || String(r.hasDate).toLowerCase() === 'true' || Boolean(r.dueDate),
-                  dueDate: String(r.dueDate || ''),
-                  hasTime: r.hasTime === true || String(r.hasTime).toLowerCase() === 'true',
-                  dueTime: String(r.dueTime || ''),
-                  urgent: r.urgent === true || String(r.urgent).toLowerCase() === 'true',
-                  repeatType: String(r.repeatType || 'none'),
-                  customRepeat: {
-                    interval: Math.max(1, Number(r.customRepeatInterval) || 1),
-                    unit: String(r.customRepeatUnit || 'day')
-                  },
-                  earlyReminder: String(r.earlyReminder || 'none'),
-                  tags,
-                  subtasks: Array.isArray(subs) ? subs : [],
-                  flagged: r.flagged === true || String(r.flagged).toLowerCase() === 'true',
-                  priority: String(r.priority || 'none'),
-                  hasLocation: r.hasLocation === true || String(r.hasLocation).toLowerCase() === 'true',
-                  location: String(r.location || ''),
-                  hasMessage: r.hasMessage === true || String(r.hasMessage).toLowerCase() === 'true',
-                  messageContact: String(r.messageContact || ''),
-                  image: String(r.image || ''),
-                  createdAt: String(r.createdAt || new Date().toISOString())
-                };
-              })
-            : state.data.tasks;
-
-          state.data.projects = importedProjects.length > 0 ? importedProjects : state.data.projects;
-          state.data.tasks = importedTasks;
-          state.selectedProjectId = state.data.projects[0]?.id || null;
-
-          await persistUserData();
-          renderAll();
-          closeSettingsModal();
-          showToast('Imported Excel backup successfully.', 'success');
-        } catch (err) {
-          console.error('Excel import error:', err);
-          showToast('Failed to parse .xlsx file.', 'error');
-        }
+            state.data = normalizeWorkspaceData({ email: state.userEmail, projects, tasks }, state.userEmail);
+            await persistUserData();
+            renderAll();
+            showToast(`Imported ${projects.length} projects & ${tasks.length} tasks.`, 'success');
+          } catch (err) {
+            console.error('Import error:', err);
+            showToast('Failed to import Excel file.', 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
       }
 
+      // Settings Modal
+      function openSettingsModal() {
+        const modal = document.getElementById('settings-modal');
+        updateNotificationUI();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeSettingsModal() {
+        const modal = document.getElementById('settings-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // Mobile Sidebar Controls
       function openMobileSidebar() {
         document.getElementById('sidebar').classList.remove('-translate-x-full');
         document.getElementById('sidebar-backdrop').classList.remove('hidden');
@@ -3388,66 +3415,14 @@
         document.getElementById('sidebar-backdrop').classList.add('hidden');
       }
 
-      function escapeHtml(str) {
-        return String(str || '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#039;');
-      }
-
+      // Event Bindings & Bootstrap
       function bindEvents() {
+        document.getElementById('email-auth-form').addEventListener('submit', handleAuthSubmit);
         document.getElementById('toggle-auth-mode-btn').addEventListener('click', () => {
           setAuthRegisterMode(!state.isRegisterMode);
         });
 
-        document.getElementById('email-auth-form').addEventListener('submit', handleAuthSubmit);
         document.getElementById('logout-btn').addEventListener('click', handleSignOut);
-
-        ['sidebar-settings-gear-btn', 'desktop-settings-gear-btn', 'mobile-settings-btn'].forEach((id) => {
-          document.getElementById(id)?.addEventListener('click', () => {
-            closeMobileSidebar();
-            openSettingsModal();
-          });
-        });
-
-        document.getElementById('close-settings-modal-btn').addEventListener('click', closeSettingsModal);
-        document.getElementById('settings-notif-toggle').addEventListener('change', (e) => {
-          handleNotificationToggleChange(e.target.checked);
-        });
-
-        document.getElementById('send-test-notif-btn').addEventListener('click', async () => {
-          if (!('Notification' in window)) {
-            showToast('Notifications not supported.', 'error');
-            return;
-          }
-          if (Notification.permission === 'default') {
-            const p = await Notification.requestPermission();
-            if (p !== 'granted') {
-              showToast('Notification permission denied.', 'error');
-              return;
-            }
-          }
-          if (Notification.permission !== 'granted') {
-            showToast('Please allow notifications in browser settings.', 'error');
-            return;
-          }
-          await registerServiceWorker();
-          setNotificationsEnabled(true);
-          updateNotificationUI();
-          await triggerDeviceNotification('NotePro Test Alert', 'Background notification delivery is working.');
-          showToast('Test notification sent.', 'success');
-        });
-
-        document.getElementById('export-excel-btn').addEventListener('click', exportBackupToExcel);
-        document.getElementById('import-excel-input').addEventListener('change', async (e) => {
-          const file = e.target.files?.[0];
-          if (file) {
-            await importBackupFromExcel(file);
-            e.target.value = '';
-          }
-        });
 
         document.getElementById('mobile-menu-btn').addEventListener('click', openMobileSidebar);
         document.getElementById('sidebar-backdrop').addEventListener('click', closeMobileSidebar);
@@ -3466,111 +3441,134 @@
           renderWorkspace();
         });
 
-        ['desktop-new-task-btn', 'sidebar-new-task-btn', 'mobile-quick-add-btn'].forEach((id) => {
+        ['mobile-settings-btn', 'sidebar-settings-gear-btn', 'desktop-settings-gear-btn'].forEach((id) => {
           document.getElementById(id)?.addEventListener('click', () => {
             closeMobileSidebar();
-            openTaskDetailModal(null);
+            openSettingsModal();
           });
         });
+        document.getElementById('close-settings-modal-btn').addEventListener('click', closeSettingsModal);
 
-        ['desktop-new-project-btn', 'sidebar-new-project-btn', 'open-create-project-btn'].forEach((id) => {
+        const notifToggle = document.getElementById('settings-notif-toggle');
+        notifToggle.addEventListener('change', (e) => {
+          handleNotificationToggleChange(e.target.checked);
+        });
+
+        document.getElementById('send-test-notif-btn').addEventListener('click', async () => {
+          if (!isNotificationsEnabled()) {
+            setNotificationsEnabled(true);
+            updateNotificationUI();
+            await syncTasksToServiceWorker();
+          }
+          await triggerDeviceNotification('NotePro Test Alert', 'Notifications are working.');
+        });
+
+        document.getElementById('export-excel-btn').addEventListener('click', exportWorkspaceToExcel);
+        document.getElementById('import-excel-input').addEventListener('change', (e) => {
+          if (e.target.files?.[0]) {
+            importWorkspaceFromExcel(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+
+        ['open-create-project-btn', 'sidebar-new-project-btn', 'desktop-new-project-btn'].forEach((id) => {
           document.getElementById(id)?.addEventListener('click', () => {
             closeMobileSidebar();
             openProjectModal(null);
           });
         });
-
-        // Task Detail Modal Events
-        document.getElementById('close-task-modal-btn').addEventListener('click', closeTaskDetailModal);
-        document.getElementById('confirm-task-modal-btn').addEventListener('click', saveTaskFromDetailModal);
-
-        document.getElementById('detail-date-toggle').addEventListener('change', syncDateDependentSections);
-        document.getElementById('detail-date-input').addEventListener('change', (e) => {
-          if (e.target.value) {
-            state.calendarCursorDate = parseISODateLocal(e.target.value);
+        document.getElementById('close-project-modal-btn').addEventListener('click', closeProjectModal);
+        document.getElementById('cancel-project-modal-btn').addEventListener('click', closeProjectModal);
+        document.getElementById('save-project-modal-btn').addEventListener('click', saveProjectFromModal);
+        document.getElementById('add-collaborator-btn').addEventListener('click', () => {
+          const emailInput = document.getElementById('collaborator-email-input');
+          const roleSelect = document.getElementById('collaborator-role-select');
+          const email = emailInput.value.trim().toLowerCase();
+          if (!email || !email.includes('@')) {
+            showToast('Enter a valid collaborator email.', 'error');
+            return;
           }
-          renderMiniCalendar();
+          if (!state.draftCollaborators.some((c) => c.email === email)) {
+            state.draftCollaborators.push({ email, role: roleSelect.value });
+            renderCollaboratorsList();
+          }
+          emailInput.value = '';
         });
 
+        ['mobile-quick-add-btn', 'sidebar-new-task-btn', 'desktop-new-task-btn'].forEach((id) => {
+          document.getElementById(id)?.addEventListener('click', () => {
+            closeMobileSidebar();
+            openTaskDetailModal(null, '');
+          });
+        });
+        document.getElementById('close-task-modal-btn').addEventListener('click', closeTaskDetailModal);
+        document.getElementById('confirm-task-modal-btn').addEventListener('click', saveTaskFromModal);
+        document.getElementById('detail-delete-task-btn').addEventListener('click', deleteEditingTask);
+
+        document.getElementById('detail-date-toggle').addEventListener('change', (e) => {
+          const on = e.target.checked;
+          document.getElementById('detail-date-picker-row').classList.toggle('hidden', !on);
+          document.getElementById('detail-repeat-section').classList.toggle('hidden', !on);
+          renderMiniCalendar();
+        });
+        document.getElementById('detail-date-input').addEventListener('change', (e) => {
+          state.calendarCursorDate = parseISODateLocal(e.target.value);
+          renderMiniCalendar();
+        });
         document.getElementById('mini-cal-prev-btn').addEventListener('click', () => {
-          state.calendarCursorDate = new Date(
-            state.calendarCursorDate.getFullYear(),
-            state.calendarCursorDate.getMonth() - 1,
-            1
-          );
+          state.calendarCursorDate.setMonth(state.calendarCursorDate.getMonth() - 1);
+          renderMiniCalendar();
+        });
+        document.getElementById('mini-cal-next-btn').addEventListener('click', () => {
+          state.calendarCursorDate.setMonth(state.calendarCursorDate.getMonth() + 1);
           renderMiniCalendar();
         });
 
-        document.getElementById('mini-cal-next-btn').addEventListener('click', () => {
-          state.calendarCursorDate = new Date(
-            state.calendarCursorDate.getFullYear(),
-            state.calendarCursorDate.getMonth() + 1,
-            1
-          );
-          renderMiniCalendar();
+        document.getElementById('detail-time-toggle').addEventListener('change', (e) => {
+          document.getElementById('detail-time-picker-row').classList.toggle('hidden', !e.target.checked);
         });
 
         document.getElementById('detail-repeat-trigger').addEventListener('click', openRepeatPopover);
         document.getElementById('repeat-popover-backdrop').addEventListener('click', (e) => {
-          if (e.target.id === 'repeat-popover-backdrop') closeRepeatPopover();
-        });
-        document.getElementById('detail-custom-repeat-interval').addEventListener('input', updateRepeatUI);
-        document.getElementById('detail-custom-repeat-unit').addEventListener('change', updateRepeatUI);
-
-        document.getElementById('detail-time-toggle').addEventListener('change', (e) => {
-          document.getElementById('detail-time-picker-row').classList.toggle('hidden', !e.target.checked);
-          if (e.target.checked && !document.getElementById('detail-date-toggle').checked) {
-            document.getElementById('detail-date-toggle').checked = true;
-            syncDateDependentSections();
+          if (e.target.id === 'repeat-popover-backdrop') {
+            e.currentTarget.classList.add('hidden');
           }
+        });
+        document.getElementById('detail-custom-repeat-interval').addEventListener('input', (e) => {
+          state.draftCustomRepeat.interval = Math.max(1, Number(e.target.value) || 1);
+          document.getElementById('detail-repeat-value-label').textContent = getRepeatLabel(state.draftRepeatType, state.draftCustomRepeat);
+        });
+        document.getElementById('detail-custom-repeat-unit').addEventListener('change', (e) => {
+          state.draftCustomRepeat.unit = e.target.value;
+          document.getElementById('detail-repeat-value-label').textContent = getRepeatLabel(state.draftRepeatType, state.draftCustomRepeat);
         });
 
         document.getElementById('detail-tags-trigger').addEventListener('click', () => {
           document.getElementById('detail-tags-editor').classList.toggle('hidden');
         });
-
         document.getElementById('detail-add-tag-btn').addEventListener('click', () => {
-          const input = document.getElementById('detail-new-tag-input');
-          const cleanTag = input.value.trim().replace(/^#+/, '').toLowerCase();
-          if (!cleanTag) return;
-          if (!state.draftTags.includes(cleanTag)) {
-            state.draftTags.push(cleanTag);
+          const inp = document.getElementById('detail-new-tag-input');
+          const clean = inp.value.trim().replace(/^#+/, '').toLowerCase();
+          if (clean && !state.draftTags.includes(clean)) {
+            state.draftTags.push(clean);
             renderDraftTags();
           }
-          input.value = '';
-        });
-
-        document.getElementById('detail-new-tag-input').addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            document.getElementById('detail-add-tag-btn').click();
-          }
+          inp.value = '';
         });
 
         document.getElementById('detail-add-subtask-btn').addEventListener('click', () => {
-          const input = document.getElementById('detail-new-subtask-input');
-          const val = input.value.trim();
-          if (!val) return;
-          state.draftSubtasks.push({
-            id: 'sub-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-            title: val,
-            done: false
-          });
-          input.value = '';
-          renderDraftSubtasks();
-        });
-
-        document.getElementById('detail-new-subtask-input').addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            document.getElementById('detail-add-subtask-btn').click();
+          const inp = document.getElementById('detail-new-subtask-input');
+          const text = inp.value.trim();
+          if (text) {
+            state.draftSubtasks.push({ id: 'sub-' + Date.now(), title: text, done: false });
+            renderDraftSubtasks();
           }
+          inp.value = '';
         });
 
         document.getElementById('detail-location-toggle').addEventListener('change', (e) => {
           document.getElementById('detail-location-row').classList.toggle('hidden', !e.target.checked);
         });
-
         document.getElementById('detail-message-toggle').addEventListener('change', (e) => {
           document.getElementById('detail-message-row').classList.toggle('hidden', !e.target.checked);
         });
@@ -3578,87 +3576,60 @@
         document.getElementById('detail-image-file-input').addEventListener('change', (e) => {
           const file = e.target.files?.[0];
           if (!file) return;
-          if (file.size > 2 * 1024 * 1024) {
-            showToast('Please select an image smaller than 2MB.', 'error');
-            return;
-          }
           const reader = new FileReader();
-          reader.onload = () => {
-            state.draftImage = String(reader.result || '');
-            renderDraftImage();
+          reader.onload = (ev) => {
+            state.draftImage = ev.target.result;
+            updateDraftImagePreview();
           };
           reader.readAsDataURL(file);
         });
-
         document.getElementById('detail-remove-image-btn').addEventListener('click', () => {
           state.draftImage = '';
           document.getElementById('detail-image-file-input').value = '';
-          renderDraftImage();
+          updateDraftImagePreview();
         });
 
-        document.getElementById('detail-delete-task-btn').addEventListener('click', async () => {
-          if (!state.editingTaskId) return;
-          state.data.tasks = state.data.tasks.filter((t) => t.id !== state.editingTaskId);
-          closeTaskDetailModal();
-          await persistUserData();
-          renderAll();
-          showToast('Task deleted.', 'info');
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && state.data) {
+            checkDueRemindersForNotifications();
+            syncTasksToServiceWorker();
+          }
+        });
+        window.addEventListener('focus', () => {
+          if (state.data) {
+            checkDueRemindersForNotifications();
+          }
         });
 
-        // Project Modal & Collaborators
-        document.getElementById('close-project-modal-btn').addEventListener('click', closeProjectModal);
-        document.getElementById('cancel-project-modal-btn').addEventListener('click', closeProjectModal);
-        document.getElementById('save-project-modal-btn').addEventListener('click', saveProjectFromModal);
-
-        document.getElementById('add-collaborator-btn').addEventListener('click', () => {
-          const emailInput = document.getElementById('collaborator-email-input');
-          const roleSelect = document.getElementById('collaborator-role-select');
-          const email = emailInput.value.trim().toLowerCase();
-          const role = roleSelect.value === 'edit' ? 'edit' : 'view';
-
-          if (!email || !email.includes('@')) {
-            showToast('Enter a valid collaborator email.', 'error');
-            return;
-          }
-          if (email === state.userEmail) {
-            showToast('You are already the project owner.', 'info');
-            return;
-          }
-
-          const existingIdx = state.draftCollaborators.findIndex((c) => c.email === email);
-          if (existingIdx !== -1) {
-            state.draftCollaborators[existingIdx].role = role;
-          } else {
-            state.draftCollaborators.push({ email, role });
-          }
-
-          emailInput.value = '';
-          renderDraftCollaborators();
-        });
+        document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
       }
 
-      window.addEventListener('DOMContentLoaded', async () => {
-        mountThemeSwitchers();
-        bindEvents();
-        await registerServiceWorker();
-        updateNotificationUI();
-
-        setInterval(checkDueRemindersForNotifications, 60000);
-
+      async function restoreSession() {
         try {
-          const rawSession = localStorage.getItem(SESSION_KEY);
-          if (rawSession) {
-            const parsed = JSON.parse(rawSession);
-            if (parsed?.email) {
-              state.userEmail = parsed.email.toLowerCase();
-              await loadUserData(state.userEmail);
-              enterAppView();
-            }
-          }
-        } catch (err) {
-          console.warn('Session restore error:', err);
-        }
-      });
+          const raw = localStorage.getItem(SESSION_KEY);
+          if (!raw) return;
+          const session = JSON.parse(raw);
+          if (!session?.email) return;
+
+          state.userEmail = session.email;
+          state.userUid = session.uid || sanitizeEmailKey(session.email);
+
+          await loadUserData(state.userEmail);
+          enterAppView();
+        } catch (_) {}
+      }
+
+      mountThemeSwitchers();
+      updateNotificationUI();
+      bindEvents();
+      registerServiceWorker();
+      setInterval(checkDueRemindersForNotifications, 30000);
+
+      if (window.__firebaseApp) {
+        restoreSession();
+      } else {
+        window.addEventListener('notepro-firebase-ready', restoreSession, { once: true });
+      }
     })();
   </script>
 </body>
