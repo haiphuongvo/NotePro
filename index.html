@@ -1526,6 +1526,8 @@
 
       const DEVICE_ID_KEY = STORAGE_PREFIX + 'device_id';
       let pushStatus = '';
+      let cloudStatus = '';
+      let cloudReady = false; // chỉ được ghi lên cloud sau khi đã đọc thành công
 
       function getDeviceId() {
         let id = localStorage.getItem(DEVICE_ID_KEY);
@@ -1622,11 +1624,11 @@
         }
         if (statusEl) {
           if (perm === 'unsupported') {
-            statusEl.textContent = 'Status: unsupported in this browser';
+            statusEl.textContent = 'Status: unsupported in this browser · ' + cloudStatus + ' · v7';
           } else if (perm === 'denied') {
-            statusEl.textContent = 'Status: blocked in browser/device settings';
+            statusEl.textContent = 'Status: blocked in browser/device settings · ' + cloudStatus + ' · v7';
           } else {
-            statusEl.textContent = enabled ? `Status: enabled${pushStatus ? ' · ' + pushStatus : ''}` : 'Status: off';
+            statusEl.textContent = [enabled ? 'Status: enabled' : 'Status: off', enabled && pushStatus, cloudStatus, 'v7'].filter(Boolean).join(' · ');
           }
         }
       }
@@ -1670,8 +1672,8 @@
         await registerServiceWorker();
         setNotificationsEnabled(true);
         updateNotificationUI();
-        await syncNotificationConfigToFirebase(true);
         const ok = await registerPushToken();
+        await syncNotificationConfigToFirebase(true);
         showToast(ok ? 'Notifications enabled.' : pushStatus, ok ? 'success' : 'error');
       }
 
@@ -1713,14 +1715,18 @@
         state.data.email = cleanEmail;
         state.data.updatedAt = new Date().toISOString();
 
+        const localKey = getLocalDataKey(cleanEmail);
         try {
-          localStorage.setItem(getLocalDataKey(cleanEmail), JSON.stringify(state.data));
+          // Chưa đọc được cloud và máy chưa có bản nào: không lưu bản trống
+          if (cloudReady || localStorage.getItem(localKey)) {
+            localStorage.setItem(localKey, JSON.stringify(state.data));
+          }
         } catch (err) {
           console.warn('LocalStorage error:', err);
         }
 
         const fb = window.__firebaseApp;
-        if (fb && fb.db) {
+        if (fb && fb.db && cloudReady) {
           try {
             const userKey = sanitizeEmailKey(cleanEmail);
             const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh';
@@ -1773,18 +1779,28 @@
         } catch (_) {}
 
         const fb = window.__firebaseApp;
+        const syncedKey = getLocalDataKey(cleanEmail) + '_synced_v7';
+        cloudReady = false;
+        cloudStatus = 'cloud lỗi: chưa kết nối';
         if (fb && fb.db) {
           try {
             const userKey = sanitizeEmailKey(cleanEmail);
-            const snap = await withTimeout(fb.get(fb.ref(fb.db, `workspaces/${userKey}`)), 5000, null);
-            if (snap && snap.exists()) {
+            const snap = await withTimeout(fb.get(fb.ref(fb.db, `workspaces/${userKey}`)), 12000, null);
+            if (!snap) throw new Error('quá thời gian chờ');
+            if (snap.exists() && snap.val().tasks) {
               const cloudData = snap.val();
-              if (!loaded || new Date(cloudData.updatedAt || 0) >= new Date(loaded.updatedAt || 0)) {
+              // Bản trong máy chỉ được ưu tiên nếu từng đồng bộ đúng với cloud
+              if (!loaded || !localStorage.getItem(syncedKey) ||
+                  new Date(cloudData.updatedAt || 0) >= new Date(loaded.updatedAt || 0)) {
                 loaded = cloudData;
               }
             }
+            cloudReady = true;
+            cloudStatus = 'cloud OK';
+            localStorage.setItem(syncedKey, '1');
           } catch (err) {
             console.warn('Firebase read error:', err);
+            cloudStatus = 'cloud lỗi: ' + (err?.message || err);
           }
         }
 
@@ -1823,6 +1839,11 @@
 
         state.data = workspace;
         await persistUserData();
+        updateNotificationUI();
+        if (!cloudReady) {
+          updateSyncBadge(cloudStatus);
+          showToast('Chưa tải được dữ liệu. ' + cloudStatus, 'error');
+        }
       }
 
       function setAuthRegisterMode(register) {
@@ -3326,9 +3347,17 @@
           const session = JSON.parse(raw);
           if (!session?.email) return;
 
+          // App nhớ email nhưng Firebase đã mất đăng nhập: bắt đăng nhập lại
+          const auth = window.__firebaseApp.auth;
+          await auth.authStateReady();
+          if (auth.currentUser?.email?.toLowerCase() !== session.email) {
+            localStorage.removeItem(SESSION_KEY);
+            setAuthInlineError('Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.');
+            return;
+          }
+
           state.userEmail = session.email;
           state.userUid = session.uid || sanitizeEmailKey(session.email);
-          await window.__firebaseApp?.auth?.authStateReady();
 
           await loadUserData(state.userEmail);
           enterAppView();
