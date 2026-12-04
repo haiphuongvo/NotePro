@@ -925,8 +925,18 @@
       ref,
       get,
       set,
-      update
+      update,
+      remove
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import {
+      getMessaging,
+      getToken,
+      isSupported
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging.js";
+
+    // ▼▼▼ DÁN VAPID KEY CỦA BẠN VÀO GIỮA 2 DẤU NHÁY ▼▼▼
+    const VAPID_KEY = 'BDu3AL2eC0dl7h6i0QT5V5u_QK23IJ8ALJ5rZ5K25I22tOG46oV5E0Q4LU1heUwh39OSiCh3Ko3YlHdXtLYXmzY';
+    // ▲▲▲
 
     const firebaseConfig = {
       apiKey: "AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0",
@@ -960,7 +970,12 @@
       ref,
       get,
       set,
-      update
+      update,
+      remove,
+      getMessaging,
+      getToken,
+      isSupported,
+      VAPID_KEY
     };
 
     window.dispatchEvent(new CustomEvent('notepro-firebase-ready'));
@@ -1462,10 +1477,6 @@
         localStorage.setItem(NOTIF_ENABLED_KEY, enabled ? 'true' : 'false');
       }
 
-      function getAlertKey(task, userEmail = state.userEmail) {
-        return `${userEmail}_${task.id}_${task.dueDate}_${task.dueTime || 'allday'}_${task.earlyReminder || 'none'}`;
-      }
-
       function isNotificationsEnabled() {
         const saved = localStorage.getItem(NOTIF_ENABLED_KEY) === 'true';
         if (!('Notification' in window)) return false;
@@ -1513,49 +1524,59 @@
         } catch (_) {}
       }
 
-      async function syncTasksToServiceWorker() {
-        if (!('serviceWorker' in navigator)) return;
-        const enabled = isNotificationsEnabled();
-        const tasksToSync = enabled && state.data && Array.isArray(state.data.tasks)
-          ? state.data.tasks
-              .filter((t) => !t.completed && t.hasDate && t.dueDate)
-              .map((t) => ({
-                id: t.id,
-                title: t.title,
-                notes: t.notes || '',
-                dueDate: t.dueDate,
-                hasTime: Boolean(t.hasTime),
-                dueTime: t.dueTime || '',
-                urgent: Boolean(t.urgent),
-                earlyReminder: t.earlyReminder || 'none',
-                userEmail: state.userEmail || ''
-              }))
-          : [];
+      const DEVICE_ID_KEY = STORAGE_PREFIX + 'device_id';
+      let pushStatus = '';
 
-        const alreadyNotifiedKeys = tasksToSync
-          .map((t) => getAlertKey(t))
-          .filter((k) => Boolean(localStorage.getItem(`notepro_notified_${k}`)));
-
-        const message = {
-          type: 'SYNC_SCHEDULED_TASKS',
-          enabled,
-          userEmail: state.userEmail || '',
-          tasks: tasksToSync,
-          alreadyNotifiedKeys
-        };
-
-        try {
-          if (navigator.serviceWorker.controller) {
-            navigator.serviceWorker.controller.postMessage(message);
-          }
-          const reg = swRegistration || await withTimeout(navigator.serviceWorker.ready, 2000, null);
-          if (reg && reg.active) {
-            swRegistration = reg;
-            reg.active.postMessage(message);
-          }
-        } catch (err) {
-          console.warn('SW task sync error:', err);
+      function getDeviceId() {
+        let id = localStorage.getItem(DEVICE_ID_KEY);
+        if (!id) {
+          id = 'dev-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+          localStorage.setItem(DEVICE_ID_KEY, id);
         }
+        return id;
+      }
+
+      function getDeviceTokenRef(fb) {
+        return fb.ref(fb.db, `workspaces/${sanitizeEmailKey(state.userEmail)}/fcmTokens/${getDeviceId()}`);
+      }
+
+      // Lấy "địa chỉ" của máy này và lưu lên Firebase để Worker gửi push tới
+      async function registerPushToken() {
+        if (!state.userEmail || !isNotificationsEnabled()) return false;
+        try {
+          const fb = await waitForFirebaseReady(6000);
+          if (!fb) throw new Error('Firebase chưa tải xong');
+          if (!(await fb.isSupported())) throw new Error('Trình duyệt không hỗ trợ push (iPhone: mở từ icon ngoài màn hình chính)');
+          if (fb.VAPID_KEY.startsWith('DAN_')) throw new Error('Chưa dán VAPID key vào index.html');
+
+          await registerServiceWorker();
+          const reg = await navigator.serviceWorker.ready;
+          const token = await fb.getToken(fb.getMessaging(fb.app), {
+            vapidKey: fb.VAPID_KEY.trim(),
+            serviceWorkerRegistration: reg
+          });
+          if (!token) throw new Error('Không lấy được token');
+
+          await fb.auth.authStateReady();
+          await fb.set(getDeviceTokenRef(fb), { token, updatedAt: new Date().toISOString() });
+          pushStatus = 'push OK';
+          updateNotificationUI();
+          return true;
+        } catch (err) {
+          console.warn('Push registration failed:', err);
+          pushStatus = 'push lỗi: ' + (err?.message || err);
+          updateNotificationUI();
+          return false;
+        }
+      }
+
+      async function removePushToken() {
+        pushStatus = '';
+        const fb = window.__firebaseApp;
+        if (!fb || !state.userEmail) return;
+        try {
+          await withTimeout(fb.remove(getDeviceTokenRef(fb)), 4000);
+        } catch (_) {}
       }
 
       async function triggerDeviceNotification(title, body, tag = '') {
@@ -1605,7 +1626,7 @@
           } else if (perm === 'denied') {
             statusEl.textContent = 'Status: blocked in browser/device settings';
           } else {
-            statusEl.textContent = enabled ? 'Status: enabled' : 'Status: off';
+            statusEl.textContent = enabled ? `Status: enabled${pushStatus ? ' · ' + pushStatus : ''}` : 'Status: off';
           }
         }
       }
@@ -1614,8 +1635,8 @@
         if (!wantsEnable) {
           setNotificationsEnabled(false);
           updateNotificationUI();
+          await removePushToken();
           await syncNotificationConfigToFirebase(false);
-          await syncTasksToServiceWorker();
           showToast('Notifications turned off.', 'info');
           return;
         }
@@ -1650,53 +1671,8 @@
         setNotificationsEnabled(true);
         updateNotificationUI();
         await syncNotificationConfigToFirebase(true);
-        await syncTasksToServiceWorker();
-        showToast('Notifications enabled.', 'success');
-        checkDueRemindersForNotifications();
-      }
-
-      function getEarlyOffsetMinutes(earlyReminder) {
-        switch (earlyReminder) {
-          case '5m': return 5;
-          case '15m': return 15;
-          case '1h': return 60;
-          case '1d': return 24 * 60;
-          default: return 0;
-        }
-      }
-
-      function checkDueRemindersForNotifications() {
-        if (!state.data || !isNotificationsEnabled()) return;
-
-        const nowMs = Date.now();
-
-        state.data.tasks.forEach((task) => {
-          if (task.completed || !task.hasDate || !task.dueDate) return;
-
-          const baseDate = parseISODateLocal(task.dueDate);
-          if (task.hasTime && task.dueTime) {
-            const [hh, mm] = task.dueTime.split(':').map(Number);
-            baseDate.setHours(hh || 0, mm || 0, 0, 0);
-          } else {
-            baseDate.setHours(9, 0, 0, 0);
-          }
-
-          const earlyMins = getEarlyOffsetMinutes(task.earlyReminder);
-          const triggerMs = baseDate.getTime() - earlyMins * 60 * 1000;
-
-          if (nowMs >= triggerMs) {
-            const rawKey = getAlertKey(task);
-            const storageKey = `notepro_notified_${rawKey}`;
-            if (localStorage.getItem(storageKey)) return;
-            localStorage.setItem(storageKey, '1');
-
-            triggerDeviceNotification(
-              task.urgent ? `Urgent: ${task.title}` : `Reminder: ${task.title}`,
-              task.notes || `Due ${task.dueDate}${task.dueTime ? ' at ' + task.dueTime : ''}`,
-              rawKey
-            );
-          }
-        });
+        const ok = await registerPushToken();
+        showToast(ok ? 'Notifications enabled.' : pushStatus, ok ? 'success' : 'error');
       }
 
       function getLocalDataKey(email) {
@@ -1743,8 +1719,6 @@
           console.warn('LocalStorage error:', err);
         }
 
-        await syncTasksToServiceWorker();
-
         const fb = window.__firebaseApp;
         if (fb && fb.db) {
           try {
@@ -1755,7 +1729,6 @@
                 email: cleanEmail,
                 updatedAt: state.data.updatedAt,
                 timeZone: tz,
-                notificationsEnabled: isNotificationsEnabled(),
                 projects: state.data.projects,
                 tasks: state.data.tasks
               }),
@@ -1943,6 +1916,7 @@
       }
 
       async function handleSignOut() {
+        await removePushToken();
         const fb = window.__firebaseApp;
         if (fb && fb.auth) {
           try {
@@ -1974,8 +1948,7 @@
         if (isNotificationsEnabled()) {
           syncNotificationConfigToFirebase(true);
         }
-        syncTasksToServiceWorker();
-        checkDueRemindersForNotifications();
+        registerPushToken();
       }
 
       function getProjectRole(project, email = state.userEmail) {
@@ -2900,7 +2873,6 @@
         closeTaskDetailModal();
         await persistUserData();
         renderAll();
-        checkDueRemindersForNotifications();
       }
 
       async function deleteEditingTask() {
@@ -3209,6 +3181,12 @@
             await handleNotificationToggleChange(true);
             if (!isNotificationsEnabled()) return;
           }
+          const ok = await registerPushToken();
+          if (!ok) {
+            showToast(pushStatus, 'error');
+            return;
+          }
+          showToast('Thiết bị đã đăng ký push.', 'success');
           await triggerDeviceNotification('NotePro Test Alert', 'Notifications are working.');
         });
 
@@ -3338,29 +3316,6 @@
           updateDraftImagePreview();
         });
 
-        if ('serviceWorker' in navigator) {
-          navigator.serviceWorker.addEventListener('message', (event) => {
-            const data = event.data || {};
-            if (data.type === 'NOTIFIED_KEYS_UPDATED' && Array.isArray(data.keys)) {
-              data.keys.forEach((k) => {
-                localStorage.setItem(`notepro_notified_${k}`, '1');
-              });
-            }
-          });
-        }
-
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible' && state.data) {
-            checkDueRemindersForNotifications();
-            syncTasksToServiceWorker();
-          }
-        });
-        window.addEventListener('focus', () => {
-          if (state.data) {
-            checkDueRemindersForNotifications();
-          }
-        });
-
         document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
       }
 
@@ -3373,6 +3328,7 @@
 
           state.userEmail = session.email;
           state.userUid = session.uid || sanitizeEmailKey(session.email);
+          await window.__firebaseApp?.auth?.authStateReady();
 
           await loadUserData(state.userEmail);
           enterAppView();
@@ -3383,7 +3339,6 @@
       updateNotificationUI();
       bindEvents();
       registerServiceWorker();
-      setInterval(checkDueRemindersForNotifications, 30000);
 
       if (window.__firebaseApp) {
         restoreSession();
