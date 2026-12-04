@@ -1,6 +1,40 @@
-const SW_CACHE_NAME = 'notepro-sw-state-v4';
+importScripts('https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging-compat.js');
+
+const SW_CACHE_NAME = 'notepro-sw-state-v5';
 const STATE_REQUEST_KEY = '/__notepro_scheduled_state__';
 const CHECK_INTERVAL_MS = 30000;
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0",
+  authDomain: "note-2be68.firebaseapp.com",
+  databaseURL: "https://note-2be68-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "note-2be68",
+  storageBucket: "note-2be68.firebasestorage.app",
+  messagingSenderId: "450365825272",
+  appId: "1:450365825272:web:de2ef32a3c8ed2c1ef9b0d",
+  measurementId: "G-SG6EWGD3YK"
+};
+
+let messaging = null;
+try {
+  firebase.initializeApp(firebaseConfig);
+  messaging = firebase.messaging();
+
+  messaging.onBackgroundMessage((payload) => {
+    const title = payload?.data?.title || payload?.notification?.title || 'NotePro Reminder';
+    const body = payload?.data?.body || payload?.notification?.body || '';
+    const tag = payload?.data?.tag || ('notepro-fcm-' + Date.now());
+    self.registration.showNotification(title, {
+      body,
+      tag,
+      renotify: true,
+      data: { url: payload?.data?.url || './' }
+    });
+  });
+} catch (err) {
+  console.warn('SW Firebase init warning:', err);
+}
 
 let cachedState = {
   enabled: false,

@@ -1,1187 +1,4 @@
-<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#0A84FF" />
-  <title>NotePro — Reminders &amp; Projects</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'Segoe UI', 'sans-serif'],
-          },
-          colors: {
-            ios: {
-              bg: 'var(--ios-bg)',
-              elevated: 'var(--ios-elevated)',
-              card: 'var(--ios-card)',
-              cardHover: 'var(--ios-card-hover)',
-              separator: 'var(--ios-separator)',
-              blue: '#0A84FF',
-              green: '#30D158',
-              orange: '#FF9F0A',
-              red: '#FF453A',
-              pink: '#FF375F',
-              purple: '#BF5AF2',
-              teal: '#64D2FF',
-              textPrimary: 'var(--ios-text-primary)',
-              textSecondary: 'var(--ios-text-secondary)',
-              textTertiary: 'var(--ios-text-tertiary)',
-            }
-          },
-          borderRadius: {
-            ios: '14px',
-            iosLg: '20px',
-          }
-        }
-      }
-    }
-  </script>
-  <style>
-    :root {
-      color-scheme: dark;
-      --ios-bg: #000000;
-      --ios-elevated: #1C1C1E;
-      --ios-card: #2C2C2E;
-      --ios-card-hover: #3A3A3C;
-      --ios-separator: rgba(84, 84, 88, 0.36);
-      --ios-text-primary: #FFFFFF;
-      --ios-text-secondary: #8E8E93;
-      --ios-text-tertiary: #636366;
-      --ios-glass: rgba(22, 22, 24, 0.84);
-      --ios-sheet: #161618;
-      --ios-sub-bg: #121214;
-      --ios-sub-row: #232326;
-      --ios-switch-off: #39393D;
-    }
-
-    html:not(.dark) {
-      color-scheme: light;
-      --ios-bg: #F2F2F7;
-      --ios-elevated: #FFFFFF;
-      --ios-card: #EFEFF4;
-      --ios-card-hover: #E5E5EA;
-      --ios-separator: rgba(60, 60, 67, 0.18);
-      --ios-text-primary: #000000;
-      --ios-text-secondary: #6E6E73;
-      --ios-text-tertiary: #8E8E93;
-      --ios-glass: rgba(249, 249, 251, 0.86);
-      --ios-sheet: #FFFFFF;
-      --ios-sub-bg: #F2F2F7;
-      --ios-sub-row: #F7F7FA;
-      --ios-switch-off: #D1D1D6;
-    }
-
-    html, body {
-      max-width: 100vw;
-      overflow-x: hidden;
-      touch-action: manipulation;
-      -webkit-text-size-adjust: 100%;
-    }
-
-    body {
-      background-color: var(--ios-bg);
-      color: var(--ios-text-primary);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
-      -webkit-font-smoothing: antialiased;
-      padding-bottom: env(safe-area-inset-bottom);
-      transition: background-color 0.22s ease, color 0.22s ease;
-    }
-
-    @media (max-width: 1024px) {
-      input[type="text"],
-      input[type="email"],
-      input[type="password"],
-      input[type="search"],
-      input[type="number"],
-      input[type="date"],
-      input[type="time"],
-      select,
-      textarea {
-        font-size: 16px !important;
-      }
-    }
-
-    .ios-switch {
-      position: relative;
-      display: inline-block;
-      width: 51px;
-      height: 31px;
-      flex-shrink: 0;
-    }
-    .ios-switch input {
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
-    .ios-slider {
-      position: absolute;
-      cursor: pointer;
-      inset: 0;
-      background-color: var(--ios-switch-off);
-      transition: background-color 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
-      border-radius: 9999px;
-    }
-    .ios-slider:before {
-      position: absolute;
-      content: "";
-      height: 27px;
-      width: 27px;
-      left: 2px;
-      bottom: 2px;
-      background-color: #FFFFFF;
-      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
-      transition: transform 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
-      border-radius: 50%;
-    }
-    .ios-switch input:checked + .ios-slider {
-      background-color: #30D158;
-    }
-    .ios-switch input:checked + .ios-slider:before {
-      transform: translateX(20px);
-    }
-
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(142, 142, 147, 0.28);
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(142, 142, 147, 0.45);
-    }
-
-    .glass-header {
-      background: var(--ios-glass);
-      backdrop-filter: saturate(180%) blur(20px);
-      -webkit-backdrop-filter: saturate(180%) blur(20px);
-    }
-
-    .modal-sheet {
-      background: var(--ios-sheet);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
-    }
-
-    .repeat-popover {
-      background: rgba(44, 44, 46, 0.96);
-      backdrop-filter: saturate(180%) blur(24px);
-      -webkit-backdrop-filter: saturate(180%) blur(24px);
-    }
-    html:not(.dark) .repeat-popover {
-      background: rgba(255, 255, 255, 0.98);
-    }
-
-    .task-checkbox {
-      transition: all 0.18s ease;
-    }
-    .task-checkbox:active {
-      transform: scale(0.88);
-    }
-  </style>
-</head>
-<body class="min-h-screen selection:bg-ios-blue/30 selection:text-ios-textPrimary">
-
-  <!-- Toast Banner -->
-  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[120] flex flex-col gap-2 max-w-sm sm:w-full pointer-events-none"></div>
-
-  <!-- Reusable Theme Mode Switcher -->
-  <template id="theme-mode-switcher-template">
-    <div class="theme-mode-group inline-flex items-center p-1 rounded-xl bg-ios-card border border-ios-separator">
-      <button type="button" data-theme-mode="system" class="theme-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition">
-        System
-      </button>
-      <button type="button" data-theme-mode="light" class="theme-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition">
-        Light
-      </button>
-      <button type="button" data-theme-mode="dark" class="theme-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition">
-        Dark
-      </button>
-    </div>
-  </template>
-
-  <!-- MINIMAL NOTEPRO AUTHENTICATION VIEW -->
-  <div id="auth-screen" class="min-h-[100dvh] flex items-center justify-center p-4 sm:p-6 bg-[#F2F2F7] text-[#111827]">
-    <div class="w-full max-w-[390px] bg-white rounded-[32px] px-6 sm:px-7 py-8 shadow-[0_20px_50px_rgba(0,0,0,0.08)] border border-black/5">
-      <div class="flex flex-col items-center text-center mb-6">
-        <div class="w-14 h-14 rounded-2xl bg-[#0A84FF] flex items-center justify-center shadow-lg shadow-[#0A84FF]/30 mb-3">
-          <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-          </svg>
-        </div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#111827]">NotePro</h1>
-      </div>
-
-      <form id="email-auth-form" class="space-y-4">
-        <div>
-          <label for="auth-email" class="block text-[13px] font-medium text-[#6B7280] mb-1.5">
-            Email
-          </label>
-          <input
-            id="auth-email"
-            type="email"
-            required
-            autocomplete="email"
-            placeholder="email@example.com"
-            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
-          />
-        </div>
-
-        <div>
-          <label for="auth-password" class="block text-[13px] font-medium text-[#6B7280] mb-1.5">
-            Password
-          </label>
-          <input
-            id="auth-password"
-            type="password"
-            required
-            minlength="6"
-            autocomplete="current-password"
-            placeholder="••••••••"
-            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
-          />
-        </div>
-
-        <div id="auth-confirm-password-wrap" class="hidden">
-          <label for="auth-confirm-password" class="block text-[13px] font-medium text-[#6B7280] mb-1.5">
-            Confirm Password
-          </label>
-          <input
-            id="auth-confirm-password"
-            type="password"
-            minlength="6"
-            autocomplete="new-password"
-            placeholder="••••••••"
-            class="w-full bg-[#E5E5EA] text-[#111827] placeholder-[#8E8E93] rounded-2xl px-4 py-3.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-[#0A84FF] transition"
-          />
-        </div>
-
-        <p id="auth-inline-error" class="hidden text-xs font-medium text-[#FF453A] bg-[#FF453A]/10 px-3 py-2 rounded-xl"></p>
-
-        <button
-          id="auth-submit-btn"
-          type="submit"
-          class="w-full mt-2 py-3.5 rounded-2xl bg-[#0A84FF] hover:bg-[#0077ED] active:scale-[0.99] disabled:opacity-60 text-white font-semibold text-[15px] transition shadow-md shadow-[#0A84FF]/25 cursor-pointer"
-        >
-          Sign In
-        </button>
-      </form>
-
-      <div class="mt-5 text-center">
-        <button
-          type="button"
-          id="toggle-auth-mode-btn"
-          class="text-[14px] font-medium text-[#0A84FF] hover:underline transition"
-        >
-          Create new account
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MAIN APPLICATION SHELL -->
-  <div id="app-shell" class="hidden min-h-[100dvh] w-full max-w-full overflow-x-hidden flex flex-col lg:flex-row bg-ios-bg text-ios-textPrimary">
-
-    <!-- Mobile Top Header -->
-    <header class="lg:hidden sticky top-0 z-30 glass-header border-b border-ios-separator px-3.5 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2.5 flex items-center justify-between gap-2">
-      <button id="mobile-menu-btn" class="p-2 -ml-1 rounded-xl text-ios-blue hover:bg-ios-card active:scale-95 transition shrink-0" aria-label="Open menu">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-        </svg>
-      </button>
-      <div class="text-center min-w-0 flex-1">
-        <div id="mobile-header-title" class="text-[15px] font-semibold tracking-tight text-ios-textPrimary truncate">Dashboard</div>
-        <div id="mobile-user-email" class="text-[11px] text-ios-textSecondary truncate"></div>
-      </div>
-      <div class="flex items-center gap-0.5 -mr-1 shrink-0">
-        <button id="mobile-settings-btn" class="p-2 rounded-xl text-ios-textSecondary hover:text-ios-textPrimary hover:bg-ios-card active:scale-95 transition" aria-label="Settings">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-        </button>
-        <button id="mobile-quick-add-btn" class="p-2 rounded-xl text-ios-blue hover:bg-ios-card active:scale-95 transition" aria-label="New reminder">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <!-- Sidebar Overlay for Mobile -->
-    <div id="sidebar-backdrop" class="fixed inset-0 bg-black/55 z-40 hidden lg:hidden"></div>
-
-    <!-- LEFT SIDEBAR -->
-    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 lg:z-20 h-[100dvh] w-[86vw] max-w-[330px] lg:w-80 bg-ios-elevated border-r border-ios-separator flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0">
-      <!-- Sidebar Top User & Gear + Sign Out -->
-      <div class="p-4 pt-[max(1rem,env(safe-area-inset-top))] space-y-3 border-b border-ios-separator">
-        <div class="flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-ios-green shrink-0"></span>
-              <span id="sidebar-user-email" class="text-xs font-semibold text-ios-textPrimary truncate">user@example.com</span>
-            </div>
-            <p id="sidebar-sync-status" class="text-[11px] text-ios-textSecondary mt-0.5">Synced with Firebase</p>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              id="sidebar-settings-gear-btn"
-              title="Settings"
-              aria-label="Settings"
-              class="p-1.5 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-textSecondary hover:text-ios-textPrimary transition"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              id="logout-btn"
-              class="px-2.5 py-1.5 rounded-lg bg-ios-card hover:bg-ios-red/15 hover:text-ios-red text-xs font-medium text-ios-textSecondary transition"
-            >
-              Sign Out
-            </button>
-          </div>
-        </div>
-
-        <!-- Search Input -->
-        <div class="relative">
-          <svg class="w-4 h-4 text-ios-textSecondary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
-          </svg>
-          <input
-            id="global-search-input"
-            type="search"
-            placeholder="Search tasks, tags, notes..."
-            class="w-full bg-ios-card text-sm text-ios-textPrimary placeholder-ios-textSecondary rounded-xl pl-9 pr-3 py-2 border border-transparent focus:border-ios-blue/60 focus:outline-none transition"
-          />
-        </div>
-      </div>
-
-      <!-- Scrollable Navigation & Projects -->
-      <div class="flex-1 overflow-y-auto p-3 space-y-5">
-        <!-- Overview & Filters -->
-        <div>
-          <div class="px-2 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ios-textSecondary">
-            Overview &amp; Filters
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button data-view="dashboard" class="nav-pill flex items-center justify-between p-3 rounded-ios bg-ios-card hover:bg-ios-cardHover transition text-left border border-ios-separator/60">
-              <div>
-                <div class="w-7 h-7 rounded-full bg-ios-blue flex items-center justify-center mb-1.5">
-                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                  </svg>
-                </div>
-                <div class="text-xs font-semibold text-ios-textPrimary">Dashboard</div>
-              </div>
-              <span id="badge-all-tasks" class="text-lg font-bold text-ios-textPrimary self-start">0</span>
-            </button>
-
-            <button data-view="today" class="nav-pill flex items-center justify-between p-3 rounded-ios bg-ios-card hover:bg-ios-cardHover transition text-left border border-ios-separator/60">
-              <div>
-                <div class="w-7 h-7 rounded-full bg-ios-orange flex items-center justify-center mb-1.5">
-                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <div class="text-xs font-semibold text-ios-textPrimary">Today</div>
-              </div>
-              <span id="badge-today-tasks" class="text-lg font-bold text-ios-textPrimary self-start">0</span>
-            </button>
-
-            <button data-view="scheduled" class="nav-pill flex items-center justify-between p-3 rounded-ios bg-ios-card hover:bg-ios-cardHover transition text-left border border-ios-separator/60">
-              <div>
-                <div class="w-7 h-7 rounded-full bg-ios-purple flex items-center justify-center mb-1.5">
-                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </div>
-                <div class="text-xs font-semibold text-ios-textPrimary">Scheduled</div>
-              </div>
-              <span id="badge-scheduled-tasks" class="text-lg font-bold text-ios-textPrimary self-start">0</span>
-            </button>
-
-            <button data-view="urgent" class="nav-pill flex items-center justify-between p-3 rounded-ios bg-ios-card hover:bg-ios-cardHover transition text-left border border-ios-separator/60">
-              <div>
-                <div class="w-7 h-7 rounded-full bg-ios-red flex items-center justify-center mb-1.5">
-                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                  </svg>
-                </div>
-                <div class="text-xs font-semibold text-ios-textPrimary">Urgent</div>
-              </div>
-              <span id="badge-urgent-tasks" class="text-lg font-bold text-ios-textPrimary self-start">0</span>
-            </button>
-
-            <button data-view="flagged" class="nav-pill flex items-center justify-between p-3 rounded-ios bg-ios-card hover:bg-ios-cardHover transition text-left border border-ios-separator/60">
-              <div>
-                <div class="w-7 h-7 rounded-full bg-ios-pink flex items-center justify-center mb-1.5">
-                  <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M5 3a1 1 0 011 1v1h11.586a1 1 0 01.707 1.707L15.414 9.586a1 1 0 000 1.414l2.879 2.879A1 1 0 0117.586 15.586H6V20a1 1 0 11-2 0V4a1 1 0 011-1z" />
-                  </svg>
-                </div>
-                <div class="text-xs font-semibold text-ios-textPrimary">Flagged</div>
-              </div>
-              <span id="badge-flagged-tasks" class="text-lg font-bold text-ios-textPrimary self-start">0</span>
-            </button>
-
-            <button data-view="completed" class="nav-pill flex items-center justify-between p-3 rounded-ios bg-ios-card hover:bg-ios-cardHover transition text-left border border-ios-separator/60">
-              <div>
-                <div class="w-7 h-7 rounded-full bg-ios-green flex items-center justify-center mb-1.5">
-                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
-                <div class="text-xs font-semibold text-ios-textPrimary">Completed</div>
-              </div>
-              <span id="badge-completed-tasks" class="text-lg font-bold text-ios-textPrimary self-start">0</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Projects Section -->
-        <div>
-          <div class="px-2 mb-2 flex items-center justify-between">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-ios-textSecondary">
-              Projects
-            </span>
-            <button type="button" id="open-create-project-btn" class="text-xs font-semibold text-ios-blue hover:opacity-80 transition">
-              + New Project
-            </button>
-          </div>
-
-          <div id="sidebar-projects-list" class="space-y-1"></div>
-        </div>
-
-        <!-- Tags Cloud -->
-        <div id="sidebar-tags-section" class="hidden">
-          <div class="px-2 mb-2 text-[11px] font-semibold uppercase tracking-wider text-ios-textSecondary">
-            Tags (#)
-          </div>
-          <div id="sidebar-tags-list" class="flex flex-wrap gap-1.5 px-2"></div>
-        </div>
-      </div>
-
-      <!-- Sidebar Footer Actions -->
-      <div class="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-ios-separator flex items-center justify-between bg-ios-elevated">
-        <button type="button" id="sidebar-new-project-btn" class="flex items-center gap-2 text-xs font-semibold text-ios-blue hover:bg-ios-card px-3 py-2 rounded-xl transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-          </svg>
-          <span>Add Project</span>
-        </button>
-
-        <button type="button" id="sidebar-new-task-btn" class="flex items-center gap-1.5 text-xs font-semibold bg-ios-blue hover:bg-blue-500 text-white px-3.5 py-2 rounded-xl transition shadow-md shadow-ios-blue/20">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          <span>New Reminder</span>
-        </button>
-      </div>
-    </aside>
-
-    <!-- MAIN CONTENT AREA -->
-    <main class="flex-1 min-w-0 w-full flex flex-col">
-      <!-- Desktop Top Bar -->
-      <div class="hidden lg:flex sticky top-0 z-20 glass-header border-b border-ios-separator px-8 py-4 items-center justify-between gap-4">
-        <div class="min-w-0">
-          <h1 id="desktop-page-title" class="text-2xl font-bold tracking-tight text-ios-textPrimary truncate">Dashboard</h1>
-          <p id="desktop-page-subtitle" class="text-xs text-ios-textSecondary mt-0.5 truncate">Project completion progress, tasks, and subtasks</p>
-        </div>
-        <div class="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            id="desktop-settings-gear-btn"
-            title="Settings"
-            aria-label="Settings"
-            class="p-2.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-ios-textSecondary hover:text-ios-textPrimary border border-ios-separator transition"
-          >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            id="desktop-new-project-btn"
-            class="px-4 py-2 rounded-xl bg-ios-card hover:bg-ios-cardHover text-sm font-medium text-ios-textPrimary border border-ios-separator transition flex items-center gap-2"
-          >
-            <span>+ Project</span>
-          </button>
-          <button
-            type="button"
-            id="desktop-new-task-btn"
-            class="px-4 py-2 rounded-xl bg-ios-blue hover:bg-blue-500 active:scale-[0.98] text-sm font-semibold text-white transition flex items-center gap-2 shadow-lg shadow-ios-blue/25"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>New Task</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Dynamic Workspace Container -->
-      <div id="workspace-content" class="flex-1 p-3.5 sm:p-6 lg:px-8 lg:py-6 space-y-5 max-w-6xl w-full mx-auto"></div>
-    </main>
-  </div>
-
-  <!-- MODAL 1: iOS TASK DETAIL / CREATE MODAL -->
-  <div id="task-detail-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4">
-    <div class="modal-sheet relative w-full sm:max-w-lg max-h-[92dvh] rounded-t-[26px] sm:rounded-[26px] border border-ios-separator flex flex-col overflow-hidden">
-
-      <div class="px-4 py-3.5 bg-ios-elevated border-b border-ios-separator flex items-center justify-between shrink-0">
-        <button
-          type="button"
-          id="close-task-modal-btn"
-          aria-label="Close"
-          class="w-9 h-9 rounded-full bg-ios-card hover:bg-ios-cardHover active:scale-95 flex items-center justify-center text-ios-textPrimary transition"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-
-        <h2 id="task-modal-heading" class="text-[17px] font-semibold text-ios-textPrimary tracking-tight">Details</h2>
-
-        <button
-          type="button"
-          id="confirm-task-modal-btn"
-          aria-label="Confirm"
-          class="w-9 h-9 rounded-full bg-ios-blue hover:bg-blue-500 active:scale-95 flex items-center justify-center text-white shadow-md shadow-ios-blue/30 transition"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="flex-1 overflow-y-auto px-4 py-4 space-y-5 bg-[var(--ios-sub-bg)] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-
-        <!-- Title & Notes -->
-        <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50">
-          <div class="px-4 py-3">
-            <label class="block text-[11px] font-medium text-ios-textSecondary uppercase tracking-wider mb-1">Reminder / Task Title</label>
-            <input
-              id="detail-task-title"
-              type="text"
-              placeholder="Task title..."
-              class="w-full bg-transparent text-ios-textPrimary placeholder-ios-textTertiary text-[16px] font-medium focus:outline-none"
-            />
-          </div>
-          <div class="px-4 py-2.5">
-            <input
-              id="detail-task-notes"
-              type="text"
-              placeholder="Notes..."
-              class="w-full bg-transparent text-ios-textPrimary/90 placeholder-ios-textTertiary text-[16px] sm:text-sm focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <!-- GROUP 1: Date & Time -->
-        <div>
-          <div class="px-3.5 mb-1.5 text-[13px] font-medium text-ios-textSecondary">
-            Date &amp; Time
-          </div>
-          <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50">
-            <!-- Date -->
-            <div class="px-4 py-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <div class="w-7 h-7 rounded-lg bg-ios-red/15 text-ios-red flex items-center justify-center">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <div>
-                  <span class="text-[15px] text-ios-textPrimary block leading-tight">Date</span>
-                  <span id="detail-date-summary" class="text-xs text-ios-blue hidden"></span>
-                </div>
-              </div>
-              <label class="ios-switch">
-                <input id="detail-date-toggle" type="checkbox" />
-                <span class="ios-slider"></span>
-              </label>
-            </div>
-
-            <!-- Mini Calendar -->
-            <div id="detail-date-picker-row" class="hidden px-4 py-3 bg-[var(--ios-sub-row)] space-y-3">
-              <div class="flex items-center justify-between gap-3">
-                <span id="mini-calendar-month-label" class="text-sm font-semibold text-ios-textPrimary"></span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" id="mini-cal-prev-btn" class="w-8 h-8 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-textPrimary text-sm font-bold">‹</button>
-                  <button type="button" id="mini-cal-next-btn" class="w-8 h-8 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-textPrimary text-sm font-bold">›</button>
-                </div>
-              </div>
-
-              <div>
-                <div class="grid grid-cols-7 text-center text-[10px] font-semibold text-ios-textSecondary uppercase mb-1.5">
-                  <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
-                </div>
-                <div id="mini-calendar-grid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
-              </div>
-
-              <div class="flex items-center justify-between gap-3 pt-1 border-t border-ios-separator/60">
-                <span class="text-xs text-ios-textSecondary">Date picker</span>
-                <input
-                  id="detail-date-input"
-                  type="date"
-                  class="bg-ios-card text-ios-textPrimary text-xs rounded-lg px-2.5 py-1.5 border border-ios-separator focus:outline-none focus:border-ios-blue"
-                />
-              </div>
-            </div>
-
-            <!-- Time -->
-            <div class="px-4 py-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <div class="w-7 h-7 rounded-lg bg-ios-blue/15 text-ios-blue flex items-center justify-center">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </div>
-                <span class="text-[15px] text-ios-textPrimary">Time</span>
-              </div>
-              <label class="ios-switch">
-                <input id="detail-time-toggle" type="checkbox" />
-                <span class="ios-slider"></span>
-              </label>
-            </div>
-            <div id="detail-time-picker-row" class="hidden px-4 py-2.5 bg-[var(--ios-sub-row)] flex items-center justify-between gap-3">
-              <span class="text-xs text-ios-textSecondary">Select time</span>
-              <input
-                id="detail-time-input"
-                type="time"
-                class="bg-ios-card text-ios-textPrimary text-sm rounded-lg px-3 py-1.5 border border-ios-separator focus:outline-none focus:border-ios-blue"
-              />
-            </div>
-
-            <!-- Urgent -->
-            <div class="px-4 py-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <div class="w-7 h-7 rounded-lg bg-ios-orange/15 text-ios-orange flex items-center justify-center">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </div>
-                <span class="text-[15px] text-ios-textPrimary">Urgent</span>
-              </div>
-              <label class="ios-switch">
-                <input id="detail-urgent-toggle" type="checkbox" />
-                <span class="ios-slider"></span>
-              </label>
-            </div>
-          </div>
-          <p class="px-3.5 mt-1.5 text-xs text-ios-textSecondary">
-            Mark this reminder as urgent to set an alert.
-          </p>
-
-          <!-- Repeat & Early Reminder (Shown when Date is ON) -->
-          <div id="detail-repeat-section" class="hidden mt-3">
-            <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50">
-              <button
-                type="button"
-                id="detail-repeat-trigger"
-                class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-ios-card/60 transition"
-              >
-                <div class="flex items-center gap-3">
-                  <span class="w-7 h-7 flex items-center justify-center text-ios-textSecondary">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                  </span>
-                  <span class="text-[15px] text-ios-textPrimary">Repeat</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <span id="detail-repeat-value-label" class="text-[15px] text-ios-textSecondary">Never</span>
-                  <svg class="w-3.5 h-3.5 text-ios-textTertiary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
-                  </svg>
-                </div>
-              </button>
-
-              <div id="detail-custom-repeat-box" class="hidden px-4 py-3 bg-[var(--ios-sub-row)] space-y-2.5">
-                <div class="text-xs font-semibold text-ios-textSecondary">Custom Repeat Interval</div>
-                <div class="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label class="block text-[11px] text-ios-textSecondary mb-1">Every</label>
-                    <input
-                      id="detail-custom-repeat-interval"
-                      type="number"
-                      min="1"
-                      max="365"
-                      value="3"
-                      class="w-full bg-ios-card text-ios-textPrimary text-sm rounded-lg px-3 py-1.5 border border-ios-separator focus:outline-none focus:border-ios-blue"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-[11px] text-ios-textSecondary mb-1">Unit</label>
-                    <select
-                      id="detail-custom-repeat-unit"
-                      class="w-full bg-ios-card text-ios-textPrimary text-sm rounded-lg px-2.5 py-1.5 border border-ios-separator focus:outline-none focus:border-ios-blue"
-                    >
-                      <option value="hour">Hours</option>
-                      <option value="day" selected>Days</option>
-                      <option value="week">Weeks</option>
-                      <option value="month">Months</option>
-                      <option value="year">Years</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div class="px-4 py-3 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <span class="w-7 h-7 flex items-center justify-center text-ios-textSecondary">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                    </svg>
-                  </span>
-                  <span class="text-[15px] text-ios-textPrimary">Early Reminder</span>
-                </div>
-                <select
-                  id="detail-early-reminder-select"
-                  class="bg-transparent text-ios-textSecondary text-[15px] text-right focus:outline-none cursor-pointer"
-                >
-                  <option value="none" class="bg-ios-elevated text-ios-textPrimary">None</option>
-                  <option value="5m" class="bg-ios-elevated text-ios-textPrimary">5 minutes before</option>
-                  <option value="15m" class="bg-ios-elevated text-ios-textPrimary">15 minutes before</option>
-                  <option value="1h" class="bg-ios-elevated text-ios-textPrimary">1 hour before</option>
-                  <option value="1d" class="bg-ios-elevated text-ios-textPrimary">1 day before</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- GROUP 2: Organization -->
-        <div>
-          <div class="px-3.5 mb-1.5 text-[13px] font-medium text-ios-textSecondary">
-            Organization
-          </div>
-          <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50">
-            <!-- Project / List -->
-            <div class="px-4 py-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="w-7 h-7 rounded-full bg-ios-card text-ios-textPrimary flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                  </svg>
-                </span>
-                <span class="text-[15px] text-ios-textPrimary">Project</span>
-              </div>
-              <div class="flex items-center gap-1.5 min-w-0">
-                <select
-                  id="detail-project-select"
-                  class="bg-transparent text-ios-textSecondary text-[15px] text-right focus:outline-none cursor-pointer pr-1 max-w-[160px] truncate"
-                ></select>
-                <svg class="w-4 h-4 text-ios-textTertiary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-              </div>
-            </div>
-
-            <!-- Tags -->
-            <div class="px-4 py-3">
-              <button type="button" id="detail-tags-trigger" class="w-full flex items-center justify-between text-left">
-                <div class="flex items-center gap-3">
-                  <span class="w-7 h-7 flex items-center justify-center text-ios-textSecondary font-bold text-base">#</span>
-                  <span class="text-[15px] text-ios-textPrimary">Tags</span>
-                </div>
-                <div class="flex items-center gap-2 min-w-0">
-                  <span id="detail-tags-preview" class="text-sm text-ios-blue truncate max-w-[140px]"></span>
-                  <svg class="w-4 h-4 text-ios-textTertiary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                  </svg>
-                </div>
-              </button>
-              <div id="detail-tags-editor" class="hidden mt-3 pt-3 border-t border-ios-separator/60 space-y-2.5">
-                <div id="detail-selected-tags-chips" class="flex flex-wrap gap-1.5"></div>
-                <div class="flex gap-2">
-                  <input
-                    id="detail-new-tag-input"
-                    type="text"
-                    placeholder="Add tag (e.g. urgent, sprint)..."
-                    class="flex-1 min-w-0 bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
-                  />
-                  <button type="button" id="detail-add-tag-btn" class="px-3 py-2 rounded-lg bg-ios-blue text-white text-xs font-semibold shrink-0">
-                    Add
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Subtasks -->
-            <div class="px-4 py-3">
-              <button type="button" id="detail-subtasks-trigger" class="w-full flex items-center justify-between text-left">
-                <div class="flex items-center gap-3">
-                  <span class="w-7 h-7 flex items-center justify-center text-ios-textSecondary">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10m-10 6h7" />
-                    </svg>
-                  </span>
-                  <span class="text-[15px] text-ios-textPrimary">Subtasks</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <span id="detail-subtasks-count" class="text-[15px] text-ios-textSecondary">0</span>
-                  <svg class="w-4 h-4 text-ios-textTertiary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                  </svg>
-                </div>
-              </button>
-
-              <div id="detail-subtasks-editor" class="mt-3 pt-3 border-t border-ios-separator/60 space-y-2.5">
-                <div id="detail-subtasks-list" class="space-y-1.5"></div>
-                <div class="flex gap-2">
-                  <input
-                    id="detail-new-subtask-input"
-                    type="text"
-                    placeholder="New subtask..."
-                    class="flex-1 min-w-0 bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
-                  />
-                  <button type="button" id="detail-add-subtask-btn" class="px-3 py-2 rounded-lg bg-ios-card hover:bg-ios-cardHover text-ios-blue text-xs font-semibold border border-ios-separator shrink-0">
-                    Add
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Flag & Priority -->
-          <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50 mt-3">
-            <div class="px-4 py-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <span class="w-7 h-7 flex items-center justify-center text-ios-orange">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
-                  </svg>
-                </span>
-                <span class="text-[15px] text-ios-textPrimary">Flag</span>
-              </div>
-              <label class="ios-switch">
-                <input id="detail-flag-toggle" type="checkbox" />
-                <span class="ios-slider"></span>
-              </label>
-            </div>
-
-            <div class="px-4 py-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <span class="w-7 h-7 flex items-center justify-center text-ios-blue font-bold text-base">!</span>
-                <span class="text-[15px] text-ios-textPrimary">Priority</span>
-              </div>
-              <div class="flex items-center gap-1">
-                <select
-                  id="detail-priority-select"
-                  class="bg-transparent text-ios-textSecondary text-[15px] text-right focus:outline-none cursor-pointer"
-                >
-                  <option value="none" class="bg-ios-elevated text-ios-textPrimary">None</option>
-                  <option value="low" class="bg-ios-elevated text-ios-textPrimary">Low</option>
-                  <option value="medium" class="bg-ios-elevated text-ios-textPrimary">Medium</option>
-                  <option value="high" class="bg-ios-elevated text-ios-textPrimary">High</option>
-                </select>
-                <svg class="w-3.5 h-3.5 text-ios-textTertiary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
-                </svg>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- GROUP 3: Location & Messaging -->
-        <div>
-          <div class="px-3.5 mb-1.5 text-[13px] font-medium text-ios-textSecondary">
-            Location &amp; People
-          </div>
-          <div class="bg-ios-elevated rounded-ios overflow-hidden divide-y divide-ios-separator border border-ios-separator/50">
-            <div class="px-4 py-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <span class="w-7 h-7 flex items-center justify-center text-ios-blue">
-                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z" />
-                  </svg>
-                </span>
-                <span class="text-[15px] text-ios-textPrimary">Location</span>
-              </div>
-              <label class="ios-switch">
-                <input id="detail-location-toggle" type="checkbox" />
-                <span class="ios-slider"></span>
-              </label>
-            </div>
-            <div id="detail-location-row" class="hidden px-4 py-2.5 bg-[var(--ios-sub-row)] space-y-2">
-              <input
-                id="detail-location-input"
-                type="text"
-                placeholder="Enter location (e.g. Office, Grocery Store)..."
-                class="w-full bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
-              />
-            </div>
-
-            <div class="px-4 py-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <span class="w-7 h-7 flex items-center justify-center text-ios-green">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                  </svg>
-                </span>
-                <span class="text-[15px] text-ios-textPrimary">When Messaging</span>
-              </div>
-              <label class="ios-switch">
-                <input id="detail-message-toggle" type="checkbox" />
-                <span class="ios-slider"></span>
-              </label>
-            </div>
-            <div id="detail-message-row" class="hidden px-4 py-2.5 bg-[var(--ios-sub-row)]">
-              <input
-                id="detail-message-contact"
-                type="text"
-                placeholder="Contact name in Messages..."
-                class="w-full bg-ios-card text-ios-textPrimary text-xs rounded-lg px-3 py-2 border border-ios-separator focus:outline-none focus:border-ios-blue"
-              />
-            </div>
-          </div>
-          <p class="px-3.5 mt-1.5 text-xs text-ios-textSecondary leading-relaxed">
-            Selecting this option displays a reminder alert when chatting with someone in Messages.
-          </p>
-        </div>
-
-        <!-- GROUP 4: Add Image -->
-        <div class="pb-4">
-          <div class="bg-ios-elevated rounded-ios overflow-hidden border border-ios-separator/50">
-            <label
-              for="detail-image-file-input"
-              class="px-4 py-3.5 flex items-center gap-3 cursor-pointer hover:bg-ios-card/60 transition"
-            >
-              <span class="w-7 h-7 flex items-center justify-center text-ios-textSecondary">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-              </span>
-              <span class="text-[15px] text-ios-textPrimary">Add Image...</span>
-            </label>
-            <input id="detail-image-file-input" type="file" accept="image/*" class="hidden" />
-
-            <div id="detail-image-preview-box" class="hidden px-4 pb-4">
-              <div class="relative rounded-xl overflow-hidden border border-ios-separator bg-ios-card">
-                <img
-                  id="detail-image-preview"
-                  src=""
-                  alt="Attachment"
-                  class="w-full max-h-52 object-cover"
-                  onerror="this.src='https://placehold.co/600x300/2C2C2E/FFFFFF?text=Image+Attachment'"
-                />
-                <button
-                  type="button"
-                  id="detail-remove-image-btn"
-                  class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-black/75 hover:bg-ios-red text-white text-xs font-medium transition"
-                >
-                  Remove
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            id="detail-delete-task-btn"
-            class="hidden w-full mt-4 py-3 rounded-ios bg-ios-elevated hover:bg-ios-red/15 text-ios-red text-sm font-semibold border border-ios-separator/50 transition"
-          >
-            Delete Reminder
-          </button>
-        </div>
-
-      </div>
-
-      <!-- Repeat Popover Menu -->
-      <div id="repeat-popover-backdrop" class="hidden fixed inset-0 z-[60] bg-black/35 flex items-center justify-center p-4">
-        <div id="repeat-popover-menu" class="repeat-popover w-full max-w-[270px] max-h-[82dvh] overflow-y-auto rounded-[20px] border border-ios-separator shadow-2xl divide-y divide-ios-separator/70"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 2: CREATE / EDIT PROJECT + COLLABORATOR PERMISSIONS (VIEW ONLY / EDIT) -->
-  <div id="project-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4">
-    <div class="modal-sheet w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-[26px] sm:rounded-iosLg border border-ios-separator p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5">
-      <div class="flex items-center justify-between">
-        <h3 id="project-modal-title" class="text-lg font-bold text-ios-textPrimary">New Project</h3>
-        <button type="button" id="close-project-modal-btn" class="w-8 h-8 rounded-full bg-ios-card hover:bg-ios-cardHover flex items-center justify-center text-ios-textSecondary hover:text-ios-textPrimary">
-          ✕
-        </button>
-      </div>
-
-      <div class="space-y-4">
-        <div>
-          <label class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider mb-1.5">Project Name</label>
-          <input
-            id="project-name-input"
-            type="text"
-            placeholder="e.g. Product Roadmap, Daily Life..."
-            class="w-full bg-ios-card text-ios-textPrimary rounded-ios px-4 py-3 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue"
-          />
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider mb-1.5">Description</label>
-          <input
-            id="project-desc-input"
-            type="text"
-            placeholder="Short description of this project..."
-            class="w-full bg-ios-card text-ios-textPrimary rounded-ios px-4 py-3 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue"
-          />
-        </div>
-
-        <!-- Collaborators & Permissions -->
-        <div class="pt-2 border-t border-ios-separator space-y-3">
-          <div>
-            <label class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider">
-              Collaborators &amp; Access Permissions
-            </label>
-            <p class="text-xs text-ios-textSecondary mt-0.5">
-              Share this project by email with <span class="font-semibold text-ios-textPrimary">Edit</span> or <span class="font-semibold text-ios-textPrimary">View Only</span> access.
-            </p>
-          </div>
-
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input
-              id="collaborator-email-input"
-              type="email"
-              placeholder="teammate@example.com"
-              class="flex-1 bg-ios-card text-ios-textPrimary rounded-xl px-3.5 py-2.5 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue"
-            />
-            <select
-              id="collaborator-role-select"
-              class="bg-ios-card text-ios-textPrimary rounded-xl px-3 py-2.5 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue"
-            >
-              <option value="edit">Edit</option>
-              <option value="view">View Only</option>
-            </select>
-            <button
-              type="button"
-              id="add-collaborator-btn"
-              class="px-4 py-2.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-ios-blue text-sm font-semibold border border-ios-separator transition shrink-0"
-            >
-              Add
-            </button>
-          </div>
-
-          <div id="collaborators-list" class="space-y-2"></div>
-        </div>
-      </div>
-
-      <div class="flex justify-end gap-2.5 pt-2">
-        <button type="button" id="cancel-project-modal-btn" class="px-4 py-2.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-sm font-medium text-ios-textSecondary">
-          Cancel
-        </button>
-        <button type="button" id="save-project-modal-btn" class="px-5 py-2.5 rounded-xl bg-ios-blue hover:bg-blue-500 text-sm font-semibold text-white">
-          Save Project
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 3: SETTINGS MODAL -->
-  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4">
-    <div class="modal-sheet w-full sm:max-w-xl max-h-[90dvh] overflow-y-auto rounded-t-[26px] sm:rounded-iosLg border border-ios-separator p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5">
-      <div class="flex items-center justify-between">
-        <div>
-          <h3 class="text-lg font-bold text-ios-textPrimary">Settings</h3>
-          <p class="text-xs text-ios-textSecondary">Appearance, notifications, and Excel (.xlsx) backup</p>
-        </div>
-        <button type="button" id="close-settings-modal-btn" class="w-8 h-8 rounded-full bg-ios-card hover:bg-ios-cardHover flex items-center justify-center text-ios-textSecondary hover:text-ios-textPrimary shrink-0">
-          ✕
-        </button>
-      </div>
-
-      <!-- Appearance -->
-      <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div class="text-sm font-semibold text-ios-textPrimary">Appearance</div>
-          <div class="text-xs text-ios-textSecondary mt-0.5">Match device system or choose Light / Dark</div>
-        </div>
-        <div id="settings-theme-slot" class="shrink-0"></div>
-      </div>
-
-      <!-- Notifications -->
-      <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 space-y-3">
-        <div class="flex items-start justify-between gap-4">
-          <div class="min-w-0 space-y-1.5">
-            <div class="text-sm font-semibold text-ios-textPrimary">Enable Notifications</div>
-            <p class="text-xs text-ios-textSecondary leading-relaxed">
-              Turn on notifications to receive real-time alerts and important updates. You can change this anytime in your settings.
-            </p>
-            <div class="pt-1 space-y-1 text-xs text-ios-textSecondary leading-relaxed">
-              <div class="font-semibold text-ios-textPrimary">Add to Home Screen</div>
-              <p>Pin this app to your Home Screen for quick access and reliable notification support:</p>
-              <ul class="list-disc pl-4 space-y-0.5">
-                <li><strong class="text-ios-textPrimary">iPhone / iPad (Safari):</strong> Tap <strong class="text-ios-textPrimary">Share</strong>, then tap <strong class="text-ios-textPrimary">Add to Home Screen</strong>.</li>
-                <li><strong class="text-ios-textPrimary">Android (Chrome):</strong> Tap <strong class="text-ios-textPrimary">Menu (⋮)</strong>, then tap <strong class="text-ios-textPrimary">Add to Home Screen</strong> or <strong class="text-ios-textPrimary">Install app</strong>.</li>
-              </ul>
-            </div>
-          </div>
-          <label class="ios-switch mt-0.5">
-            <input id="settings-notif-toggle" type="checkbox" />
-            <span class="ios-slider"></span>
-          </label>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ios-separator/60">
-          <span id="notif-permission-status" class="text-xs text-ios-textSecondary">Status: off</span>
-          <button
-            type="button"
-            id="send-test-notif-btn"
-            class="px-3.5 py-1.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-xs font-semibold text-ios-blue border border-ios-separator transition"
-          >
-            Send Test Alert
-          </button>
-        </div>
-      </div>
-
-      <!-- Excel (.xlsx) Import & Backup -->
-      <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 space-y-3">
-        <div>
-          <div class="text-sm font-semibold text-ios-textPrimary">Backup &amp; Import (Excel .xlsx)</div>
-          <p class="text-xs text-ios-textSecondary mt-0.5 leading-relaxed">
-            Export Projects, Collaborators, Tasks, and Subtasks to an Excel workbook (.xlsx) or restore from an existing .xlsx file.
-          </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-3 pt-1">
-          <button
-            type="button"
-            id="export-excel-btn"
-            class="px-4 py-2.5 rounded-xl bg-ios-blue hover:bg-blue-500 text-xs font-semibold text-white transition shadow-sm"
-          >
-            Export Backup (.xlsx)
-          </button>
-
-          <label
-            for="import-excel-input"
-            class="px-4 py-2.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-xs font-semibold text-ios-textPrimary border border-ios-separator cursor-pointer transition"
-          >
-            Import Excel (.xlsx)
-          </label>
-          <input id="import-excel-input" type="file" accept=".xlsx,.xls" class="hidden" />
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Firebase SDK Module -->
+<!-- Firebase SDK Module -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
@@ -1199,6 +16,10 @@
       set,
       update
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import {
+      getMessaging,
+      getToken
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0",
@@ -1217,12 +38,19 @@
       analytics = getAnalytics(app);
     } catch (_) {}
 
+    let messaging = null;
+    try {
+      messaging = getMessaging(app);
+    } catch (_) {}
+
     const auth = getAuth(app);
     const db = getDatabase(app);
 
     window.__firebaseApp = {
       app,
       analytics,
+      messaging,
+      getToken,
       auth,
       db,
       signInWithEmailAndPassword,
@@ -1245,6 +73,7 @@
       const SESSION_KEY = STORAGE_PREFIX + 'active_session';
       const THEME_MODE_KEY = STORAGE_PREFIX + 'theme_mode';
       const NOTIF_ENABLED_KEY = STORAGE_PREFIX + 'notif_enabled';
+      const VAPID_PUBLIC_KEY = 'BEMKMtRQysX_wZeB6mnDza0zr1cTRej6DvAFQiWJoZSlXBXsIuSTZOg3U9vxZB9tRW5eIGUVpgaJwtjqnjhZxXQ';
 
       const REPEAT_OPTIONS = [
         { id: 'none', label: 'Never' },
@@ -1348,6 +177,10 @@
           .trim()
           .toLowerCase()
           .replace(/[.#$[\]]/g, '_');
+      }
+
+      function sanitizeTokenKey(token) {
+        return String(token || '').replace(/[.#$/[\]]/g, '_');
       }
 
       function getTodayISO() {
@@ -1770,6 +603,43 @@
         }
       }
 
+      async function registerAndSaveFcmToken() {
+        if (!state.userEmail || !isNotificationsEnabled()) return null;
+        const fb = await waitForFirebaseReady(4500);
+        if (!fb || !fb.messaging || !fb.getToken || !fb.db) return null;
+
+        try {
+          const reg = swRegistration || (await registerServiceWorker()) || await withTimeout(navigator.serviceWorker.ready, 3000, null);
+          if (!reg) return null;
+
+          const token = await fb.getToken(fb.messaging, {
+            vapidKey: VAPID_PUBLIC_KEY,
+            serviceWorkerRegistration: reg
+          });
+          if (!token) return null;
+
+          const userKey = sanitizeEmailKey(state.userEmail);
+          const tokenKey = sanitizeTokenKey(token);
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh';
+
+          await withTimeout(
+            fb.update(fb.ref(fb.db, `workspaces/${userKey}`), {
+              timeZone: tz,
+              notificationsEnabled: true,
+              [`fcmTokens/${tokenKey}`]: {
+                token,
+                updatedAt: new Date().toISOString()
+              }
+            }),
+            4500
+          );
+          return token;
+        } catch (err) {
+          console.warn('FCM getToken error:', err);
+          return null;
+        }
+      }
+
       async function syncTasksToServiceWorker() {
         if (!('serviceWorker' in navigator)) return;
         const enabled = isNotificationsEnabled();
@@ -1872,6 +742,17 @@
           setNotificationsEnabled(false);
           updateNotificationUI();
           await syncTasksToServiceWorker();
+          if (state.userEmail && window.__firebaseApp?.db) {
+            try {
+              const userKey = sanitizeEmailKey(state.userEmail);
+              await withTimeout(
+                window.__firebaseApp.update(window.__firebaseApp.ref(window.__firebaseApp.db, `workspaces/${userKey}`), {
+                  notificationsEnabled: false
+                }),
+                4000
+              );
+            } catch (_) {}
+          }
           showToast('Notifications turned off.', 'info');
           return;
         }
@@ -1905,8 +786,9 @@
         await registerServiceWorker();
         setNotificationsEnabled(true);
         updateNotificationUI();
+        const token = await registerAndSaveFcmToken();
         await syncTasksToServiceWorker();
-        showToast('Notifications enabled.', 'success');
+        showToast(token ? 'Notifications & background push enabled.' : 'Notifications enabled.', 'success');
         checkDueRemindersForNotifications();
       }
 
@@ -2005,7 +887,18 @@
         if (fb && fb.db) {
           try {
             const userKey = sanitizeEmailKey(cleanEmail);
-            await withTimeout(fb.set(fb.ref(fb.db, `workspaces/${userKey}`), state.data), 4500);
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh';
+            await withTimeout(
+              fb.update(fb.ref(fb.db, `workspaces/${userKey}`), {
+                email: cleanEmail,
+                updatedAt: state.data.updatedAt,
+                timeZone: tz,
+                notificationsEnabled: isNotificationsEnabled(),
+                projects: state.data.projects,
+                tasks: state.data.tasks
+              }),
+              4500
+            );
 
             for (const proj of state.data.projects) {
               const projTasks = state.data.tasks.filter((t) => t.projectId === proj.id);
@@ -2094,7 +987,7 @@
         }
 
         state.data = workspace;
-        persistUserData();
+        await persistUserData();
       }
 
       // Auth Handlers
@@ -2217,6 +1110,9 @@
         }
 
         renderAll();
+        if (isNotificationsEnabled()) {
+          registerAndSaveFcmToken();
+        }
         syncTasksToServiceWorker();
         checkDueRemindersForNotifications();
       }
