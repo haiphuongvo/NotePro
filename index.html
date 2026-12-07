@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NotePro" />
   <meta name="theme-color" content="#0A84FF" />
-  <title>NotePro — Reminders &amp; Projects</title>
+  <title>NotePro</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -84,7 +85,7 @@
 
     html, body {
       max-width: 100vw;
-      overflow-x: hidden;
+      overflow-x: clip;
       touch-action: manipulation;
       -webkit-text-size-adjust: 100%;
     }
@@ -167,9 +168,7 @@
     }
 
     .glass-header {
-      background: var(--ios-glass);
-      backdrop-filter: saturate(180%) blur(20px);
-      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      background: var(--ios-bg);
     }
 
     .modal-sheet {
@@ -254,7 +253,7 @@
     </div>
   </div>
 
-  <div id="app-shell" class="hidden min-h-[100dvh] w-full max-w-full overflow-x-hidden flex flex-col lg:flex-row bg-ios-bg text-ios-textPrimary">
+  <div id="app-shell" class="hidden min-h-[100dvh] w-full max-w-full overflow-x-clip flex flex-col lg:flex-row bg-ios-bg text-ios-textPrimary">
     <header class="lg:hidden sticky top-0 z-30 glass-header border-b border-ios-separator px-3.5 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2.5 flex items-center justify-between gap-2">
       <button id="mobile-menu-btn" class="p-2 -ml-1 rounded-xl text-ios-blue hover:bg-ios-card active:scale-95 transition shrink-0" aria-label="Open menu">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -270,11 +269,6 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-        </button>
-        <button id="mobile-quick-add-btn" class="p-2 rounded-xl text-ios-blue hover:bg-ios-card active:scale-95 transition" aria-label="New reminder">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
           </svg>
         </button>
       </div>
@@ -447,8 +441,19 @@
         </div>
       </div>
 
-      <div id="workspace-content" class="flex-1 p-3.5 sm:p-6 lg:px-8 lg:py-6 space-y-5 max-w-6xl w-full mx-auto"></div>
+      <div id="workspace-content" class="flex-1 p-3.5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:py-6 space-y-5 max-w-6xl w-full mx-auto"></div>
     </main>
+  </div>
+
+  <div id="bottom-action-bar" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-ios-elevated border-t border-ios-separator px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-2.5">
+    <button type="button" id="bottom-new-project-btn" class="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-ios-card border border-ios-separator text-[15px] font-semibold text-ios-blue active:scale-[0.98] transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>
+      <span>Add Project</span>
+    </button>
+    <button type="button" id="bottom-new-task-btn" class="flex-[1.3] flex items-center justify-center gap-2 py-3 rounded-2xl bg-ios-blue text-[15px] font-semibold text-white shadow-md shadow-ios-blue/25 active:scale-[0.98] transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+      <span>New Task</span>
+    </button>
   </div>
 
   <div id="task-detail-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4">
@@ -871,7 +876,6 @@
               <p>Pin this app to your Home Screen for quick access and reliable notification support:</p>
               <ul class="list-disc pl-4 space-y-0.5">
                 <li><strong class="text-ios-textPrimary">iPhone / iPad (Safari):</strong> Tap <strong class="text-ios-textPrimary">Share</strong>, then tap <strong class="text-ios-textPrimary">Add to Home Screen</strong>.</li>
-                <li><strong class="text-ios-textPrimary">Android (Chrome):</strong> Tap <strong class="text-ios-textPrimary">Menu (⋮)</strong>, then tap <strong class="text-ios-textPrimary">Add to Home Screen</strong> or <strong class="text-ios-textPrimary">Install app</strong>.</li>
               </ul>
             </div>
           </div>
@@ -881,12 +885,6 @@
           </label>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ios-separator/60">
-          <span id="notif-permission-status" class="text-xs text-ios-textSecondary">Status: off</span>
-          <button type="button" id="send-test-notif-btn" class="px-3.5 py-1.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-xs font-semibold text-ios-blue border border-ios-separator transition">
-            Send Test Alert
-          </button>
-        </div>
       </div>
 
       <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 space-y-3">
@@ -2090,9 +2088,24 @@
         }
 
         const priorityRank = { high: 3, medium: 2, low: 1, none: 0 };
+        const dateOf = (t) => (t.hasDate && t.dueDate ? t.dueDate : '');
+        const timeOf = (t) => (t.hasTime && t.dueTime ? t.dueTime : '');
         list.sort((a, b) => {
-          if (a.completed !== b.completed) return a.completed ? 1 : -1;
-          if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+          const ca = Boolean(a.completed);
+          const cb = Boolean(b.completed);
+          if (ca !== cb) return ca ? 1 : -1;
+          const dir = ca ? -1 : 1; // việc đã xong: mới nhất lên trước
+          const da = dateOf(a);
+          const db = dateOf(b);
+          if (da !== db) {
+            if (!da) return 1;
+            if (!db) return -1;
+            return da.localeCompare(db) * dir;
+          }
+          const ta = timeOf(a);
+          const tb = timeOf(b);
+          if (ta !== tb) return ta.localeCompare(tb) * dir;
+          if (Boolean(a.urgent) !== Boolean(b.urgent)) return a.urgent ? -1 : 1;
           return (priorityRank[b.priority] || 0) - (priorityRank[a.priority] || 0);
         });
 
@@ -3212,20 +3225,6 @@
           handleNotificationToggleChange(e.target.checked);
         });
 
-        document.getElementById('send-test-notif-btn').addEventListener('click', async () => {
-          if (!isNotificationsEnabled()) {
-            await handleNotificationToggleChange(true);
-            if (!isNotificationsEnabled()) return;
-          }
-          const ok = await registerPushToken();
-          if (!ok) {
-            showToast(pushStatus, 'error');
-            return;
-          }
-          showToast('Thiết bị đã đăng ký push.', 'success');
-          await triggerDeviceNotification('NotePro Test Alert', 'Notifications are working.');
-        });
-
         document.getElementById('export-excel-btn').addEventListener('click', exportWorkspaceToExcel);
         document.getElementById('import-excel-input').addEventListener('change', (e) => {
           if (e.target.files?.[0]) {
@@ -3234,7 +3233,7 @@
           }
         });
 
-        ['open-create-project-btn', 'sidebar-new-project-btn', 'desktop-new-project-btn'].forEach((id) => {
+        ['open-create-project-btn', 'sidebar-new-project-btn', 'desktop-new-project-btn', 'bottom-new-project-btn'].forEach((id) => {
           document.getElementById(id)?.addEventListener('click', () => {
             closeMobileSidebar();
             openProjectModal(null);
@@ -3258,7 +3257,7 @@
           emailInput.value = '';
         });
 
-        ['mobile-quick-add-btn', 'sidebar-new-task-btn', 'desktop-new-task-btn'].forEach((id) => {
+        ['sidebar-new-task-btn', 'desktop-new-task-btn', 'bottom-new-task-btn'].forEach((id) => {
           document.getElementById(id)?.addEventListener('click', () => {
             closeMobileSidebar();
             openTaskDetailModal(null, '');
