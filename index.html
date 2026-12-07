@@ -1624,11 +1624,11 @@
         }
         if (statusEl) {
           if (perm === 'unsupported') {
-            statusEl.textContent = 'Status: unsupported in this browser · ' + cloudStatus + ' · v7';
+            statusEl.textContent = 'Status: unsupported in this browser · ' + cloudStatus + ' · v8';
           } else if (perm === 'denied') {
-            statusEl.textContent = 'Status: blocked in browser/device settings · ' + cloudStatus + ' · v7';
+            statusEl.textContent = 'Status: blocked in browser/device settings · ' + cloudStatus + ' · v8';
           } else {
-            statusEl.textContent = [enabled ? 'Status: enabled' : 'Status: off', enabled && pushStatus, cloudStatus, 'v7'].filter(Boolean).join(' · ');
+            statusEl.textContent = [enabled ? 'Status: enabled' : 'Status: off', enabled && pushStatus, cloudStatus, 'v8'].filter(Boolean).join(' · ');
           }
         }
       }
@@ -1782,6 +1782,8 @@
         const syncedKey = getLocalDataKey(cleanEmail) + '_synced_v7';
         cloudReady = false;
         cloudStatus = 'cloud lỗi: chưa kết nối';
+        const localCopy = loaded;
+        const firstSync = !localStorage.getItem(syncedKey);
         if (fb && fb.db) {
           try {
             const userKey = sanitizeEmailKey(cleanEmail);
@@ -1835,6 +1837,19 @@
           } catch (err) {
             console.warn('Shared project merge warning:', err);
           }
+        }
+
+        // Lần đồng bộ đầu trên máy này: gộp bản trong máy với cloud, không bỏ bên nào
+        if (cloudReady && firstSync && localCopy) {
+          const localNewer = new Date(localCopy.updatedAt || 0) > new Date(workspace.updatedAt || 0);
+          const merge = (cloudList, localList) => {
+            const local = Array.isArray(localList) ? localList : [];
+            const [first, second] = localNewer ? [local, cloudList] : [cloudList, local];
+            const ids = new Set(first.map((x) => x.id));
+            return [...first, ...second.filter((x) => !ids.has(x.id))];
+          };
+          workspace.tasks = merge(workspace.tasks, normalizeWorkspaceData(localCopy, cleanEmail).tasks);
+          workspace.projects = merge(workspace.projects, localCopy.projects);
         }
 
         state.data = workspace;
