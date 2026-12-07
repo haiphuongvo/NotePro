@@ -507,6 +507,7 @@
                 <span class="text-xs text-ios-textSecondary">Date picker</span>
                 <input id="detail-date-input" type="date" class="bg-ios-card text-ios-textPrimary text-xs rounded-lg px-2.5 py-1.5 border border-ios-separator focus:outline-none focus:border-ios-blue" />
               </div>
+              <p id="detail-project-date-range-hint" class="hidden text-[11px] text-ios-blue font-medium"></p>
             </div>
 
             <div class="px-4 py-3 flex items-center justify-between gap-3">
@@ -801,6 +802,17 @@
         <div>
           <label class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider mb-1.5">Description</label>
           <input id="project-desc-input" type="text" placeholder="Short description of this project..." class="w-full bg-ios-card text-ios-textPrimary rounded-ios px-4 py-3 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider mb-1.5">Start Date</label>
+            <input id="project-start-date-input" type="date" class="w-full bg-ios-card text-ios-textPrimary rounded-ios px-3.5 py-2.5 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-ios-textSecondary uppercase tracking-wider mb-1.5">End Date (Deadline)</label>
+            <input id="project-end-date-input" type="date" class="w-full bg-ios-card text-ios-textPrimary rounded-ios px-3.5 py-2.5 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue" />
+          </div>
         </div>
 
         <div class="pt-2 border-t border-ios-separator space-y-3">
@@ -1889,6 +1901,68 @@
         return state.data.projects.find((p) => p.id === projectId) || null;
       }
 
+      function getProjectDateBounds(proj) {
+        if (!proj) return { startDate: '', endDate: '' };
+        const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(proj.startDate || '')) ? String(proj.startDate) : '';
+        const endDate = /^\d{4}-\d{2}-\d{2}$/.test(String(proj.endDate || '')) ? String(proj.endDate) : '';
+        return { startDate, endDate };
+      }
+
+      function clampDateToProjectBounds(isoDate, proj) {
+        const { startDate, endDate } = getProjectDateBounds(proj);
+        let val = isoDate || '';
+        if (!val) {
+          if (startDate) val = startDate;
+          else if (endDate) val = endDate;
+          else val = getTodayISO();
+        }
+        if (startDate && val < startDate) val = startDate;
+        if (endDate && val > endDate) val = endDate;
+        return val;
+      }
+
+      function syncTaskDateBoundsWithSelectedProject(autoClamp = true) {
+        const projSelect = document.getElementById('detail-project-select');
+        const dateInput = document.getElementById('detail-date-input');
+        const hintEl = document.getElementById('detail-project-date-range-hint');
+        if (!projSelect || !dateInput) return;
+
+        const proj = getProjectById(projSelect.value);
+        const { startDate, endDate } = getProjectDateBounds(proj);
+
+        if (startDate) {
+          dateInput.min = startDate;
+        } else {
+          dateInput.removeAttribute('min');
+        }
+
+        if (endDate) {
+          dateInput.max = endDate;
+        } else {
+          dateInput.removeAttribute('max');
+        }
+
+        if (hintEl) {
+          if (startDate || endDate) {
+            const rangeText = `${startDate || 'Any'} → ${endDate || 'Any'}`;
+            hintEl.textContent = `Allowed range (${proj?.name || 'Project'}): ${rangeText}`;
+            hintEl.classList.remove('hidden');
+          } else {
+            hintEl.textContent = '';
+            hintEl.classList.add('hidden');
+          }
+        }
+
+        if (autoClamp && (startDate || endDate) && dateInput.value) {
+          const clamped = clampDateToProjectBounds(dateInput.value, proj);
+          if (clamped !== dateInput.value) {
+            dateInput.value = clamped;
+            state.calendarCursorDate = parseISODateLocal(clamped);
+            renderMiniCalendar();
+          }
+        }
+      }
+
       function isTaskToday(task) {
         if (!task.hasDate || !task.dueDate) return false;
         return task.dueDate === getTodayISO();
@@ -2498,26 +2572,35 @@
           grid.appendChild(empty);
         }
 
+        const minISO = dateInput.min || '';
+        const maxISO = dateInput.max || '';
+
         for (let d = 1; d <= daysInMonth; d++) {
           const cellDate = new Date(year, month, d);
           const iso = formatISODateLocal(cellDate);
-          const isSelected = iso === selectedISO;
+          const isOutOfBounds = (minISO && iso < minISO) || (maxISO && iso > maxISO);
+          const isSelected = iso === selectedISO && !isOutOfBounds;
           const isToday = iso === todayISO;
 
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.textContent = String(d);
+          btn.disabled = isOutOfBounds;
           btn.className = `h-8 rounded-full text-xs font-medium transition ${
-            isSelected
+            isOutOfBounds
+              ? 'text-ios-textTertiary/35 cursor-not-allowed line-through'
+              : isSelected
               ? 'bg-ios-blue text-white font-bold'
               : isToday
               ? 'text-ios-blue font-bold bg-ios-blue/15'
               : 'text-ios-textPrimary hover:bg-ios-card'
           }`;
-          btn.addEventListener('click', () => {
-            dateInput.value = iso;
-            renderMiniCalendar();
-          });
+          if (!isOutOfBounds) {
+            btn.addEventListener('click', () => {
+              dateInput.value = iso;
+              renderMiniCalendar();
+            });
+          }
           grid.appendChild(btn);
         }
       }
@@ -2561,10 +2644,12 @@
         document.getElementById('detail-task-notes').value = existing ? (existing.notes || '') : '';
 
         const hasDate = existing ? Boolean(existing.hasDate) : (state.currentView === 'today' || state.currentView === 'scheduled');
-        const dueDate = existing?.dueDate || getTodayISO();
+        const activeProjForDate = getProjectById(defaultProjId);
+        const dueDate = clampDateToProjectBounds(existing?.dueDate || getTodayISO(), activeProjForDate);
         document.getElementById('detail-date-toggle').checked = hasDate;
         document.getElementById('detail-date-input').value = dueDate;
-        state.calendarCursorDate = parseISODateLocal(dueDate);
+        syncTaskDateBoundsWithSelectedProject(false);
+        state.calendarCursorDate = parseISODateLocal(document.getElementById('detail-date-input').value || dueDate);
         document.getElementById('detail-date-picker-row').classList.toggle('hidden', !hasDate);
         document.getElementById('detail-repeat-section').classList.toggle('hidden', !hasDate);
         renderMiniCalendar();
@@ -2725,7 +2810,18 @@
         }
 
         const hasDate = document.getElementById('detail-date-toggle').checked;
-        const dueDate = hasDate ? (document.getElementById('detail-date-input').value || getTodayISO()) : '';
+        let dueDate = hasDate ? (document.getElementById('detail-date-input').value || getTodayISO()) : '';
+        if (hasDate) {
+          const { startDate, endDate } = getProjectDateBounds(proj);
+          if (startDate && dueDate < startDate) {
+            showToast(`Task date must be on or after project start date (${startDate}).`, 'error');
+            return;
+          }
+          if (endDate && dueDate > endDate) {
+            showToast(`Task date must be on or before project end date (${endDate}).`, 'error');
+            return;
+          }
+        }
         const hasTime = document.getElementById('detail-time-toggle').checked;
         const dueTime = hasTime ? (document.getElementById('detail-time-input').value || '09:00') : '';
 
@@ -2892,6 +2988,8 @@
         titleEl.textContent = existing ? 'Edit Project & Sharing' : 'New Project';
         document.getElementById('project-name-input').value = existing ? existing.name : '';
         document.getElementById('project-desc-input').value = existing ? (existing.description || '') : '';
+        document.getElementById('project-start-date-input').value = existing?.startDate || '';
+        document.getElementById('project-end-date-input').value = existing?.endDate || '';
         document.getElementById('collaborator-email-input').value = '';
 
         if (deleteBtn) {
@@ -2964,6 +3062,13 @@
           return;
         }
         const description = document.getElementById('project-desc-input').value.trim();
+        const startDate = document.getElementById('project-start-date-input').value || '';
+        const endDate = document.getElementById('project-end-date-input').value || '';
+
+        if (startDate && endDate && startDate > endDate) {
+          showToast('Start Date cannot be later than End Date.', 'error');
+          return;
+        }
 
         if (state.editingProjectId) {
           const idx = state.data.projects.findIndex((p) => p.id === state.editingProjectId);
@@ -2972,6 +3077,8 @@
               ...state.data.projects[idx],
               name,
               description,
+              startDate,
+              endDate,
               collaborators: state.draftCollaborators.map((c) => ({ ...c }))
             };
           }
@@ -2982,6 +3089,8 @@
             ownerEmail: state.userEmail,
             name,
             description,
+            startDate,
+            endDate,
             collaborators: state.draftCollaborators.map((c) => ({ ...c })),
             createdAt: new Date().toISOString()
           };
@@ -3018,6 +3127,8 @@
           ownerEmail: p.ownerEmail || state.userEmail,
           name: p.name,
           description: p.description || '',
+          startDate: p.startDate || '',
+          endDate: p.endDate || '',
           collaboratorsJson: JSON.stringify(p.collaborators || []),
           createdAt: p.createdAt || ''
         }));
@@ -3076,6 +3187,8 @@
               ownerEmail: String(r.ownerEmail || state.userEmail),
               name: String(r.name || 'Imported Project'),
               description: String(r.description || ''),
+              startDate: String(r.startDate || ''),
+              endDate: String(r.endDate || ''),
               collaborators: JSON.parse(r.collaboratorsJson || '[]'),
               createdAt: String(r.createdAt || new Date().toISOString())
             }));
@@ -3279,8 +3392,25 @@
           document.getElementById('detail-repeat-section').classList.toggle('hidden', !on);
           renderMiniCalendar();
         });
+        document.getElementById('detail-project-select').addEventListener('change', () => {
+          syncTaskDateBoundsWithSelectedProject(true);
+        });
+
         document.getElementById('detail-date-input').addEventListener('change', (e) => {
-          state.calendarCursorDate = parseISODateLocal(e.target.value);
+          const proj = getProjectById(document.getElementById('detail-project-select').value);
+          const { startDate, endDate } = getProjectDateBounds(proj);
+          let val = e.target.value;
+          if (val && startDate && val < startDate) {
+            val = startDate;
+            e.target.value = val;
+            showToast(`Adjusted to project start date (${startDate}).`, 'info');
+          }
+          if (val && endDate && val > endDate) {
+            val = endDate;
+            e.target.value = val;
+            showToast(`Adjusted to project end date (${endDate}).`, 'info');
+          }
+          state.calendarCursorDate = parseISODateLocal(val || getTodayISO());
           renderMiniCalendar();
         });
         document.getElementById('mini-cal-prev-btn').addEventListener('click', () => {
