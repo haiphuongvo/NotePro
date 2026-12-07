@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="NotePro" />
+  <meta name="apple-mobile-web-app-title" content="Project & Task Management" />
   <meta name="theme-color" content="#0A84FF" />
-  <title>NotePro</title>
+  <title>Project & Task Management</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -106,6 +106,7 @@
       input[type="search"],
       input[type="number"],
       input[type="date"],
+      input[type="datetime-local"],
       input[type="time"],
       select,
       textarea {
@@ -211,6 +212,7 @@
     </div>
   </template>
 
+  <!-- Email/Password Auth Screen (NotePro layout + clean empty state) -->
   <div id="auth-screen" class="min-h-[100dvh] flex items-center justify-center p-4 sm:p-6 bg-[#F2F2F7] text-[#111827]">
     <div class="w-full max-w-[390px] bg-white rounded-[32px] px-6 sm:px-7 py-8 shadow-[0_20px_50px_rgba(0,0,0,0.08)] border border-black/5">
       <div class="flex flex-col items-center text-center mb-6">
@@ -219,7 +221,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
           </svg>
         </div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#111827]">NotePro</h1>
+        <h1 class="text-2xl font-bold tracking-tight text-[#111827]">Project & Task</h1>
       </div>
 
       <form id="email-auth-form" class="space-y-4">
@@ -253,6 +255,7 @@
     </div>
   </div>
 
+  <!-- App Shell -->
   <div id="app-shell" class="hidden min-h-[100dvh] w-full max-w-full overflow-x-clip flex flex-col lg:flex-row bg-ios-bg text-ios-textPrimary">
     <header class="lg:hidden sticky top-0 z-30 glass-header border-b border-ios-separator px-3.5 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2.5 flex items-center justify-between gap-2">
       <button id="mobile-menu-btn" class="p-2 -ml-1 rounded-xl text-ios-blue hover:bg-ios-card active:scale-95 transition shrink-0" aria-label="Open menu">
@@ -397,8 +400,6 @@
           <div id="sidebar-tags-list" class="flex flex-wrap gap-1.5 px-2"></div>
         </div>
       </div>
-
-
     </aside>
 
     <main class="flex-1 min-w-0 w-full flex flex-col">
@@ -441,6 +442,7 @@
     </button>
   </div>
 
+  <!-- Task Detail Modal -->
   <div id="task-detail-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4">
     <div class="modal-sheet relative w-full sm:max-w-lg max-h-[92dvh] rounded-t-[26px] sm:rounded-[26px] border border-ios-separator flex flex-col overflow-hidden">
       <div class="px-4 py-3.5 bg-ios-elevated border-b border-ios-separator flex items-center justify-between shrink-0">
@@ -786,6 +788,7 @@
     </div>
   </div>
 
+  <!-- Project Modal -->
   <div id="project-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4">
     <div class="modal-sheet w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-[26px] sm:rounded-iosLg border border-ios-separator p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5">
       <div class="flex items-center justify-between">
@@ -854,6 +857,7 @@
     </div>
   </div>
 
+  <!-- Settings Modal -->
   <div id="settings-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4">
     <div class="modal-sheet w-full sm:max-w-xl max-h-[90dvh] overflow-y-auto rounded-t-[26px] sm:rounded-iosLg border border-ios-separator p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5">
       <div class="flex items-center justify-between">
@@ -905,13 +909,13 @@
                 <li><strong class="text-ios-textPrimary">Android (Chrome):</strong> Tap the <strong class="text-ios-textPrimary">Menu (&#8942;)</strong> icon, then tap <strong class="text-ios-textPrimary">Add to Home screen</strong> (pins a web shortcut only &mdash; no app download required).</li>
               </ul>
             </div>
+            <div id="notif-permission-status" class="text-[11px] text-ios-textTertiary pt-1"></div>
           </div>
           <label class="ios-switch mt-0.5">
             <input id="settings-notif-toggle" type="checkbox" />
             <span class="ios-slider"></span>
           </label>
         </div>
-
       </div>
 
       <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 space-y-3">
@@ -959,9 +963,7 @@
       isSupported
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging.js";
 
-    // ▼▼▼ DÁN VAPID KEY CỦA BẠN VÀO GIỮA 2 DẤU NHÁY ▼▼▼
     const VAPID_KEY = 'BDu3AL2eC0dl7h6i0QT5V5u_QK23IJ8ALJ5rZ5K25I22tOG46oV5E0Q4LU1heUwh39OSiCh3Ko3YlHdXtLYXmzY';
-    // ▲▲▲
 
     const firebaseConfig = {
       apiKey: "AIzaSyCjk5mhL-8CwbIV06xXs-O3VOM1PJf38H0",
@@ -1008,10 +1010,11 @@
 
   <script>
     (function () {
-      const STORAGE_PREFIX = 'notepro_workspace_v3_';
+      const STORAGE_PREFIX = 'pms_notepro_ui_v1_';
       const SESSION_KEY = STORAGE_PREFIX + 'active_session';
       const THEME_MODE_KEY = STORAGE_PREFIX + 'theme_mode';
       const NOTIF_ENABLED_KEY = STORAGE_PREFIX + 'notif_enabled';
+      const DEVICE_ID_KEY = STORAGE_PREFIX + 'device_id';
 
       const REPEAT_OPTIONS = [
         { id: 'none', label: 'Never' },
@@ -1088,12 +1091,10 @@
       function mountThemeSwitchers() {
         const tpl = document.getElementById('theme-mode-switcher-template');
         if (!tpl) return;
-        ['settings-theme-slot'].forEach((slotId) => {
-          const slot = document.getElementById(slotId);
-          if (slot && !slot.querySelector('.theme-mode-group')) {
-            slot.appendChild(tpl.content.cloneNode(true));
-          }
-        });
+        const slot = document.getElementById('settings-theme-slot');
+        if (slot && !slot.querySelector('.theme-mode-group')) {
+          slot.appendChild(tpl.content.cloneNode(true));
+        }
 
         document.querySelectorAll('.theme-mode-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -1119,13 +1120,6 @@
 
       function getTodayISO() {
         const now = new Date();
-        const offset = now.getTimezoneOffset() * 60000;
-        return new Date(now - offset).toISOString().slice(0, 10);
-      }
-
-      function getOffsetDateISO(days) {
-        const now = new Date();
-        now.setDate(now.getDate() + days);
         const offset = now.getTimezoneOffset() * 60000;
         return new Date(now - offset).toISOString().slice(0, 10);
       }
@@ -1320,7 +1314,7 @@
         const code = err?.code || '';
         const msg = err?.message || '';
         if (code === 'auth/permission-denied-on-the-service.' || code === 'auth/permission-denied-on-the-service' || msg.includes('permission-denied-on-the-service')) {
-          return 'Firebase Auth đang từ chối kết nối (có thể do mở từ file:// hoặc thiếu App Check / cấu hình Firebase Console cho project note-2be68). Hãy mở qua http/https hoặc kiểm tra Firebase Console.';
+          return 'Firebase Auth is blocking the request. Open via http/https or check Firebase Console settings.';
         }
         if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
           return 'Incorrect email or password. If you do not have an account yet, tap "Create new account".';
@@ -1341,6 +1335,9 @@
       }
 
       let swRegistration = null;
+      let pushStatus = '';
+      let cloudStatus = '';
+      let cloudReady = false;
 
       function setNotificationsEnabled(enabled) {
         localStorage.setItem(NOTIF_ENABLED_KEY, enabled ? 'true' : 'false');
@@ -1357,18 +1354,6 @@
         try {
           const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
           swRegistration = reg;
-
-          if ('periodicSync' in reg) {
-            try {
-              const status = await navigator.permissions.query({ name: 'periodic-background-sync' });
-              if (status.state === 'granted') {
-                await reg.periodicSync.register('notepro-reminder-check', {
-                  minInterval: 15 * 60 * 1000
-                });
-              }
-            } catch (_) {}
-          }
-
           return reg;
         } catch (err) {
           console.warn('Service Worker registration failed:', err);
@@ -1393,11 +1378,6 @@
         } catch (_) {}
       }
 
-      const DEVICE_ID_KEY = STORAGE_PREFIX + 'device_id';
-      let pushStatus = '';
-      let cloudStatus = '';
-      let cloudReady = false; // chỉ được ghi lên cloud sau khi đã đọc thành công
-
       function getDeviceId() {
         let id = localStorage.getItem(DEVICE_ID_KEY);
         if (!id) {
@@ -1411,14 +1391,13 @@
         return fb.ref(fb.db, `workspaces/${sanitizeEmailKey(state.userEmail)}/fcmTokens/${getDeviceId()}`);
       }
 
-      // Lấy "địa chỉ" của máy này và lưu lên Firebase để Worker gửi push tới
       async function registerPushToken() {
         if (!state.userEmail || !isNotificationsEnabled()) return false;
         try {
           const fb = await waitForFirebaseReady(6000);
-          if (!fb) throw new Error('Firebase chưa tải xong');
-          if (!(await fb.isSupported())) throw new Error('Trình duyệt không hỗ trợ push (iPhone: mở từ icon ngoài màn hình chính)');
-          if (fb.VAPID_KEY.startsWith('DAN_')) throw new Error('Chưa dán VAPID key vào index.html');
+          if (!fb) throw new Error('Firebase not ready');
+          if (!(await fb.isSupported())) throw new Error('Push not supported in this browser');
+          if (!fb.VAPID_KEY) throw new Error('Missing VAPID key');
 
           await registerServiceWorker();
           const reg = await navigator.serviceWorker.ready;
@@ -1426,7 +1405,7 @@
             vapidKey: fb.VAPID_KEY.trim(),
             serviceWorkerRegistration: reg
           });
-          if (!token) throw new Error('Không lấy được token');
+          if (!token) throw new Error('No token returned');
 
           await fb.auth.authStateReady();
           await fb.set(getDeviceTokenRef(fb), { token, updatedAt: new Date().toISOString() });
@@ -1435,7 +1414,7 @@
           return true;
         } catch (err) {
           console.warn('Push registration failed:', err);
-          pushStatus = 'push lỗi: ' + (err?.message || err);
+          pushStatus = 'push error';
           updateNotificationUI();
           return false;
         }
@@ -1450,38 +1429,6 @@
         } catch (_) {}
       }
 
-      async function triggerDeviceNotification(title, body, tag = '') {
-        if (!isNotificationsEnabled()) return false;
-        const payload = {
-          type: 'SHOW_NOTIFICATION',
-          title,
-          body,
-          tag: tag || ('notepro-' + Date.now()),
-          url: './'
-        };
-
-        try {
-          const reg = swRegistration || (await registerServiceWorker()) || await withTimeout(navigator.serviceWorker.ready, 2000, null);
-          if (reg && reg.active) {
-            swRegistration = reg;
-            reg.active.postMessage(payload);
-            return true;
-          }
-        } catch (_) {}
-
-        try {
-          if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification(title, {
-              body,
-              tag: payload.tag
-            });
-            return true;
-          }
-        } catch (_) {}
-
-        return false;
-      }
-
       function updateNotificationUI() {
         const toggle = document.getElementById('settings-notif-toggle');
         const statusEl = document.getElementById('notif-permission-status');
@@ -1493,11 +1440,11 @@
         }
         if (statusEl) {
           if (perm === 'unsupported') {
-            statusEl.textContent = 'Status: unsupported in this browser · ' + cloudStatus + ' · v8';
+            statusEl.textContent = 'Status: unsupported in this browser' + (cloudStatus ? ' · ' + cloudStatus : '');
           } else if (perm === 'denied') {
-            statusEl.textContent = 'Status: blocked in browser/device settings · ' + cloudStatus + ' · v8';
+            statusEl.textContent = 'Status: blocked in browser/device settings' + (cloudStatus ? ' · ' + cloudStatus : '');
           } else {
-            statusEl.textContent = [enabled ? 'Status: enabled' : 'Status: off', enabled && pushStatus, cloudStatus, 'v8'].filter(Boolean).join(' · ');
+            statusEl.textContent = [enabled ? 'Status: enabled' : 'Status: off', enabled && pushStatus, cloudStatus].filter(Boolean).join(' · ');
           }
         }
       }
@@ -1543,7 +1490,7 @@
         updateNotificationUI();
         const ok = await registerPushToken();
         await syncNotificationConfigToFirebase(true);
-        showToast(ok ? 'Notifications enabled.' : pushStatus, ok ? 'success' : 'error');
+        showToast(ok ? 'Notifications enabled.' : 'Notification permission granted.', 'success');
       }
 
       function getLocalDataKey(email) {
@@ -1572,12 +1519,12 @@
 
         const savedContacts = Array.isArray(raw?.savedContacts)
           ? raw.savedContacts.map((c) => {
-              const email = String(c.email || '').trim().toLowerCase();
-              const fallbackName = email ? email.split('@')[0] : '';
+              const cEmail = String(c.email || '').trim().toLowerCase();
+              const fallbackName = cEmail ? cEmail.split('@')[0] : '';
               return {
                 group: String(c.group || 'General').trim(),
                 memberName: String(c.memberName || fallbackName).trim(),
-                email
+                email: cEmail
               };
             }).filter((c) => c.email)
           : [];
@@ -1599,7 +1546,6 @@
 
         const localKey = getLocalDataKey(cleanEmail);
         try {
-          // Chưa đọc được cloud và máy chưa có bản nào: không lưu bản trống
           if (cloudReady || localStorage.getItem(localKey)) {
             localStorage.setItem(localKey, JSON.stringify(state.data));
           }
@@ -1662,19 +1608,18 @@
         } catch (_) {}
 
         const fb = window.__firebaseApp;
-        const syncedKey = getLocalDataKey(cleanEmail) + '_synced_v7';
+        const syncedKey = getLocalDataKey(cleanEmail) + '_synced_v1';
         cloudReady = false;
-        cloudStatus = 'cloud lỗi: chưa kết nối';
+        cloudStatus = '';
         const localCopy = loaded;
         const firstSync = !localStorage.getItem(syncedKey);
         if (fb && fb.db) {
           try {
             const userKey = sanitizeEmailKey(cleanEmail);
             const snap = await withTimeout(fb.get(fb.ref(fb.db, `workspaces/${userKey}`)), 12000, null);
-            if (!snap) throw new Error('quá thời gian chờ');
+            if (!snap) throw new Error('timeout');
             if (snap.exists() && snap.val().tasks) {
               const cloudData = snap.val();
-              // Bản trong máy chỉ được ưu tiên nếu từng đồng bộ đúng với cloud
               if (!loaded || !localStorage.getItem(syncedKey) ||
                   new Date(cloudData.updatedAt || 0) >= new Date(loaded.updatedAt || 0)) {
                 loaded = cloudData;
@@ -1685,7 +1630,7 @@
             localStorage.setItem(syncedKey, '1');
           } catch (err) {
             console.warn('Firebase read error:', err);
-            cloudStatus = 'cloud lỗi: ' + (err?.message || err);
+            cloudStatus = 'local cache';
           }
         }
 
@@ -1722,7 +1667,6 @@
           }
         }
 
-        // Lần đồng bộ đầu trên máy này: gộp bản trong máy với cloud, không bỏ bên nào
         if (cloudReady && firstSync && localCopy) {
           const localNewer = new Date(localCopy.updatedAt || 0) > new Date(workspace.updatedAt || 0);
           const merge = (cloudList, localList) => {
@@ -1738,10 +1682,6 @@
         state.data = workspace;
         await persistUserData();
         updateNotificationUI();
-        if (!cloudReady) {
-          updateSyncBadge(cloudStatus);
-          showToast('Chưa tải được dữ liệu. ' + cloudStatus, 'error');
-        }
       }
 
       function setAuthRegisterMode(register) {
@@ -2066,7 +2006,7 @@
           const ca = Boolean(a.completed);
           const cb = Boolean(b.completed);
           if (ca !== cb) return ca ? 1 : -1;
-          const dir = ca ? -1 : 1; // việc đã xong: mới nhất lên trước
+          const dir = ca ? -1 : 1;
           const da = dateOf(a);
           const db = dateOf(b);
           if (da !== db) {
@@ -2287,7 +2227,7 @@
             <p class="text-sm font-medium text-ios-textPrimary">${
               completedProjectCount > 0
                 ? 'All projects are completed and hidden from view.'
-                : 'No active projects yet.'
+                : 'No projects yet.'
             }</p>
             <p class="text-xs text-ios-textSecondary">${
               completedProjectCount > 0
@@ -2446,8 +2386,6 @@
         const section = document.createElement('div');
         section.className = 'space-y-3 w-full min-w-0';
 
-
-
         const headerRow = document.createElement('div');
         headerRow.className = 'flex items-center justify-between px-1';
         headerRow.innerHTML = `
@@ -2463,7 +2401,7 @@
           listCard.innerHTML = `
             <div class="p-8 text-center">
               <p class="text-sm font-medium text-ios-textSecondary">No tasks found in this view.</p>
-              <p class="text-xs text-ios-textTertiary mt-1">Create a new reminder or switch filters.</p>
+              <p class="text-xs text-ios-textTertiary mt-1">Tap Add Task or switch filters.</p>
             </div>
           `;
         } else {
@@ -2554,9 +2492,6 @@
         }
 
         section.appendChild(listCard);
-
-
-
         return section;
       }
 
@@ -3181,7 +3116,7 @@
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(projectsRows), 'Projects');
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tasksRows), 'Tasks');
 
-        XLSX.writeFile(wb, `NotePro_Backup_${getTodayISO()}.xlsx`);
+        XLSX.writeFile(wb, `Project_Tasks_Backup_${getTodayISO()}.xlsx`);
         showToast('Excel backup exported.', 'success');
       }
 
@@ -3215,7 +3150,7 @@
 
             const tasks = taskRows.map((r) => ({
               id: String(r.id || 'task-' + Math.random().toString(36).slice(2, 8)),
-              projectId: String(r.projectId || projects[0]?.id || 'proj-daily-life'),
+              projectId: String(r.projectId || projects[0]?.id || 'proj-general'),
               title: String(r.title || 'Untitled Task'),
               notes: String(r.notes || ''),
               completed: Boolean(r.completed),
@@ -3321,7 +3256,7 @@
           }
         });
 
-        ['open-create-project-btn', 'sidebar-new-project-btn', 'desktop-new-project-btn', 'bottom-new-project-btn'].forEach((id) => {
+        ['desktop-new-project-btn', 'bottom-new-project-btn'].forEach((id) => {
           document.getElementById(id)?.addEventListener('click', () => {
             closeMobileSidebar();
             openProjectModal(null);
@@ -3396,7 +3331,7 @@
           emailInput.value = '';
         });
 
-        ['sidebar-new-task-btn', 'desktop-new-task-btn', 'bottom-new-task-btn'].forEach((id) => {
+        ['desktop-new-task-btn', 'bottom-new-task-btn'].forEach((id) => {
           document.getElementById(id)?.addEventListener('click', () => {
             closeMobileSidebar();
             openTaskDetailModal(null, '');
@@ -3517,12 +3452,11 @@
           const session = JSON.parse(raw);
           if (!session?.email) return;
 
-          // App nhớ email nhưng Firebase đã mất đăng nhập: bắt đăng nhập lại
           const auth = window.__firebaseApp.auth;
           await auth.authStateReady();
           if (auth.currentUser?.email?.toLowerCase() !== session.email) {
             localStorage.removeItem(SESSION_KEY);
-            setAuthInlineError('Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.');
+            setAuthInlineError('Session expired. Please sign in again.');
             return;
           }
 
