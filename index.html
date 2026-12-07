@@ -1908,6 +1908,22 @@
         return { startDate, endDate };
       }
 
+      function formatShortDDMMYY(isoDate) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate || ''))) return '';
+        const [yyyy, mm, dd] = String(isoDate).split('-');
+        return `${dd}/${mm}/${yyyy.slice(-2)}`;
+      }
+
+      function formatProjectRangeDDMMYY(proj) {
+        const { startDate, endDate } = getProjectDateBounds(proj);
+        const s = formatShortDDMMYY(startDate);
+        const e = formatShortDDMMYY(endDate);
+        if (s && e) return `${s}-${e}`;
+        if (s) return `${s}-...`;
+        if (e) return `...-${e}`;
+        return '';
+      }
+
       function clampDateToProjectBounds(isoDate, proj) {
         const { startDate, endDate } = getProjectDateBounds(proj);
         let val = isoDate || '';
@@ -2286,6 +2302,9 @@
             const isShared = (Array.isArray(proj.collaborators) && proj.collaborators.length > 0) ||
               (proj.ownerEmail && state.userEmail && String(proj.ownerEmail).toLowerCase() !== String(state.userEmail).toLowerCase());
 
+            const descText = String(proj.description || '').trim();
+            const rangeText = formatProjectRangeDDMMYY(proj);
+
             const card = document.createElement('div');
             card.className = `bg-ios-elevated hover:bg-ios-card/60 border border-ios-separator rounded-ios p-4 transition cursor-pointer flex flex-col justify-between gap-3 min-w-0 ${
               isCompleted ? 'opacity-75' : ''
@@ -2299,7 +2318,8 @@
                     ${isShared ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-ios-blue/15 text-ios-blue shrink-0">shared</span>' : ''}
                     <span class="text-[10px] px-1.5 py-0.5 rounded bg-ios-card text-ios-textSecondary shrink-0">${role === 'view' ? 'View Only' : 'Edit'}</span>
                   </div>
-                  <p class="text-xs text-ios-textSecondary truncate mt-0.5">${escapeHtml(proj.description || 'Project')}</p>
+                  ${descText ? `<p class="text-xs text-ios-textSecondary truncate mt-0.5">${escapeHtml(descText)}</p>` : ''}
+                  ${rangeText ? `<p class="text-[11px] font-medium text-ios-textSecondary tabular-nums mt-1">${escapeHtml(rangeText)}</p>` : ''}
                 </div>
                 <span class="text-xl sm:text-2xl font-bold ${isCompleted ? 'text-ios-green' : 'text-ios-blue'} tabular-nums shrink-0">${pct}%</span>
               </div>
