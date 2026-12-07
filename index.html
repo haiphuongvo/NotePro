@@ -1239,173 +1239,12 @@
       }
 
       function createDefaultUserData(email) {
-        const today = getTodayISO();
-        const yesterday = getOffsetDateISO(-1);
-        const tomorrow = getOffsetDateISO(1);
-        const nextThreeDays = getOffsetDateISO(3);
-
         return {
           email,
           updatedAt: new Date().toISOString(),
-          projects: [
-            {
-              id: 'proj-daily-life',
-              ownerEmail: email,
-              name: 'Daily Life',
-              description: 'Daily routines, health, and home tasks',
-              collaborators: [],
-              createdAt: new Date().toISOString()
-            },
-            {
-              id: 'proj-notepro-app',
-              ownerEmail: email,
-              name: 'NotePro App',
-              description: 'Product roadmap, sprints, and shared tasks',
-              collaborators: [],
-              createdAt: new Date().toISOString()
-            },
-            {
-              id: 'proj-learning',
-              ownerEmail: email,
-              name: 'Learning & Skills',
-              description: 'Reading, architecture notes, and research',
-              collaborators: [],
-              createdAt: new Date().toISOString()
-            }
-          ],
-          tasks: [
-            {
-              id: 'task-1',
-              projectId: 'proj-daily-life',
-              title: 'Buy fresh fruit & milk in the morning',
-              notes: 'Pick up before 9:00 AM',
-              completed: false,
-              hasDate: true,
-              dueDate: today,
-              hasTime: true,
-              dueTime: '08:30',
-              urgent: false,
-              repeatType: 'custom',
-              customRepeat: { interval: 3, unit: 'day' },
-              earlyReminder: '15m',
-              tags: ['home', 'errands'],
-              subtasks: [
-                { id: 'sub-1', title: 'Unsweetened milk (2 cartons)', done: true },
-                { id: 'sub-2', title: 'Apples & bananas', done: false }
-              ],
-              flagged: true,
-              priority: 'medium',
-              hasLocation: true,
-              location: 'Local Market',
-              hasMessage: false,
-              messageContact: '',
-              image: '',
-              createdAt: new Date().toISOString()
-            },
-            {
-              id: 'task-2',
-              projectId: 'proj-notepro-app',
-              title: 'Review recurring task auto-scheduling',
-              notes: 'Completing a recurring task keeps it done and creates the next task',
-              completed: false,
-              hasDate: true,
-              dueDate: today,
-              hasTime: true,
-              dueTime: '14:00',
-              urgent: true,
-              repeatType: 'weekly',
-              customRepeat: { interval: 1, unit: 'week' },
-              earlyReminder: '1h',
-              tags: ['notepro', 'release'],
-              subtasks: [
-                { id: 'sub-3', title: 'Verify 3-day custom repeat calculation', done: true },
-                { id: 'sub-4', title: 'Check project permissions (Edit / View Only)', done: false }
-              ],
-              flagged: true,
-              priority: 'high',
-              hasLocation: false,
-              location: '',
-              hasMessage: true,
-              messageContact: 'Product Team',
-              image: '',
-              createdAt: new Date().toISOString()
-            },
-            {
-              id: 'task-3',
-              projectId: 'proj-notepro-app',
-              title: 'Follow up overdue sprint items',
-              notes: 'Prioritize items past due date',
-              completed: false,
-              hasDate: true,
-              dueDate: yesterday,
-              hasTime: false,
-              dueTime: '',
-              urgent: true,
-              repeatType: 'none',
-              customRepeat: { interval: 1, unit: 'day' },
-              earlyReminder: 'none',
-              tags: ['sprint'],
-              subtasks: [],
-              flagged: false,
-              priority: 'high',
-              hasLocation: false,
-              location: '',
-              hasMessage: false,
-              messageContact: '',
-              image: '',
-              createdAt: new Date().toISOString()
-            },
-            {
-              id: 'task-4',
-              projectId: 'proj-learning',
-              title: 'Read 25 pages of product design book',
-              notes: 'Highlight key UX takeaways',
-              completed: false,
-              hasDate: true,
-              dueDate: nextThreeDays,
-              hasTime: true,
-              dueTime: '20:30',
-              urgent: false,
-              repeatType: 'none',
-              customRepeat: { interval: 1, unit: 'day' },
-              earlyReminder: 'none',
-              tags: ['reading'],
-              subtasks: [],
-              flagged: false,
-              priority: 'low',
-              hasLocation: false,
-              location: '',
-              hasMessage: false,
-              messageContact: '',
-              image: '',
-              createdAt: new Date().toISOString()
-            },
-            {
-              id: 'task-5',
-              projectId: 'proj-learning',
-              title: 'Set up GitHub Pages deployment',
-              notes: 'Verify index.html and sw.js over HTTPS',
-              completed: true,
-              hasDate: true,
-              dueDate: tomorrow,
-              hasTime: false,
-              dueTime: '',
-              urgent: false,
-              repeatType: 'none',
-              customRepeat: { interval: 1, unit: 'day' },
-              earlyReminder: 'none',
-              tags: ['github'],
-              subtasks: [],
-              flagged: false,
-              priority: 'none',
-              hasLocation: false,
-              location: '',
-              hasMessage: false,
-              messageContact: '',
-              image: '',
-              createdAt: new Date().toISOString()
-            }
-          ]
+          projects: [],
+          tasks: [],
+          savedContacts: []
         };
       }
 
@@ -1701,13 +1540,13 @@
       function normalizeWorkspaceData(raw, fallbackEmail) {
         const email = (fallbackEmail || raw?.email || '').trim().toLowerCase();
         const base = createDefaultUserData(email);
-        const projects = Array.isArray(raw?.projects) && raw.projects.length > 0
+        const projects = Array.isArray(raw?.projects)
           ? raw.projects.map((p) => ({
               ...p,
               ownerEmail: (p.ownerEmail || email).toLowerCase(),
               collaborators: Array.isArray(p.collaborators) ? p.collaborators : []
             }))
-          : base.projects;
+          : [];
 
         const tasks = Array.isArray(raw?.tasks)
           ? raw.tasks.map((t) => ({
@@ -2009,8 +1848,15 @@
         document.getElementById('sidebar-user-email').textContent = state.userEmail;
         document.getElementById('mobile-user-email').textContent = state.userEmail;
 
-        if (!state.selectedProjectId && state.data.projects.length > 0) {
-          state.selectedProjectId = state.data.projects[0].id;
+        if (state.data.projects.length > 0) {
+          if (!state.selectedProjectId || !state.data.projects.some((p) => p.id === state.selectedProjectId)) {
+            state.selectedProjectId = state.data.projects[0].id;
+          }
+        } else {
+          state.selectedProjectId = null;
+          if (state.currentView === 'project') {
+            state.currentView = 'dashboard';
+          }
         }
 
         renderAll();
@@ -2038,8 +1884,8 @@
       }
 
       function getProjectById(projectId) {
-        if (!state.data) return null;
-        return state.data.projects.find((p) => p.id === projectId) || state.data.projects[0] || null;
+        if (!state.data || !projectId) return null;
+        return state.data.projects.find((p) => p.id === projectId) || null;
       }
 
       function isTaskToday(task) {
@@ -2635,19 +2481,30 @@
         const deleteBtn = document.getElementById('detail-delete-task-btn');
 
         const existing = taskId ? state.data.tasks.find((t) => t.id === taskId) : null;
+        const editableProjects = state.data.projects.filter((p) => canEditProject(p));
         const defaultProjId = existing?.projectId ||
-          (state.currentView === 'project' && state.selectedProjectId ? state.selectedProjectId : state.data.projects[0]?.id);
+          (state.currentView === 'project' && state.selectedProjectId && canEditProject(getProjectById(state.selectedProjectId))
+            ? state.selectedProjectId
+            : editableProjects[0]?.id || '');
 
         const projSelect = document.getElementById('detail-project-select');
         projSelect.innerHTML = '';
-        state.data.projects.forEach((p) => {
+        if (editableProjects.length === 0) {
           const opt = document.createElement('option');
-          opt.value = p.id;
-          opt.textContent = p.name;
+          opt.value = '';
+          opt.textContent = 'No editable project (Create one first)';
           opt.className = 'bg-ios-elevated text-ios-textPrimary';
-          if (p.id === defaultProjId) opt.selected = true;
           projSelect.appendChild(opt);
-        });
+        } else {
+          editableProjects.forEach((p) => {
+            const opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = p.name;
+            opt.className = 'bg-ios-elevated text-ios-textPrimary';
+            if (p.id === defaultProjId) opt.selected = true;
+            projSelect.appendChild(opt);
+          });
+        }
 
         heading.textContent = existing ? 'Details' : 'New Reminder';
         deleteBtn.classList.toggle('hidden', !existing);
@@ -2814,8 +2671,8 @@
 
         const projectId = document.getElementById('detail-project-select').value;
         const proj = getProjectById(projectId);
-        if (!canEditProject(proj)) {
-          showToast('Selected project is View Only.', 'error');
+        if (!proj || !canEditProject(proj)) {
+          showToast('Please create or select an editable project first.', 'error');
           return;
         }
 
@@ -3092,10 +2949,6 @@
       }
 
       async function deleteProject(projectId) {
-        if (state.data.projects.length <= 1) {
-          showToast('At least one project must remain.', 'error');
-          return;
-        }
         state.data.projects = state.data.projects.filter((p) => p.id !== projectId);
         state.data.tasks = state.data.tasks.filter((t) => t.projectId !== projectId);
         state.currentView = 'dashboard';
