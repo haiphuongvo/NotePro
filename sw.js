@@ -22,13 +22,30 @@ self.addEventListener('push', (event) => {
   const data = payload.data || {};
   const notif = payload.notification || {};
 
+  // Cho phép tiêu đề trống (để dòng "from NotePro" của iOS nằm trên cùng)
+  const title = typeof data.title === 'string' ? data.title : (notif.title || '');
+
   event.waitUntil(
-    self.registration.showNotification(data.title || notif.title || 'NotePro Reminder', {
+    self.registration.showNotification(title, {
       body: data.body || notif.body || '',
       tag: data.tag || 'notepro-alert',
       data: { url: data.url || './' }
     })
   );
+});
+
+// Nút "Send test" trong app
+self.addEventListener('message', (event) => {
+  const d = event.data || {};
+  if (d.type === 'SHOW_NOTIFICATION') {
+    event.waitUntil(
+      self.registration.showNotification(d.title || 'NotePro', {
+        body: d.body || '',
+        tag: d.tag || 'notepro-test',
+        data: { url: d.url || './' }
+      })
+    );
+  }
 });
 
 self.addEventListener('notificationclick', (event) => {
