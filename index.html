@@ -811,6 +811,14 @@
             </p>
           </div>
 
+          <div id="project-quick-pick-box" class="hidden space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-medium text-ios-textSecondary">Quick pick from Saved Groups</span>
+              <button type="button" id="project-select-all-group-btn" class="text-[11px] font-semibold text-ios-blue hover:underline">+ Add all</button>
+            </div>
+            <div id="project-quick-pick-chips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
           <div class="flex flex-col sm:flex-row gap-2">
             <input id="collaborator-email-input" type="email" placeholder="teammate@example.com" class="flex-1 bg-ios-card text-ios-textPrimary rounded-xl px-3.5 py-2.5 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue" />
             <select id="collaborator-role-select" class="bg-ios-card text-ios-textPrimary rounded-xl px-3 py-2.5 text-sm border border-ios-separator focus:outline-none focus:border-ios-blue">
@@ -824,9 +832,12 @@
         </div>
       </div>
 
-      <div class="flex justify-end gap-2.5 pt-2">
-        <button type="button" id="cancel-project-modal-btn" class="px-4 py-2.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-sm font-medium text-ios-textSecondary">Cancel</button>
-        <button type="button" id="save-project-modal-btn" class="px-5 py-2.5 rounded-xl bg-ios-blue hover:bg-blue-500 text-sm font-semibold text-white">Save Project</button>
+      <div class="flex items-center justify-between gap-2.5 pt-2">
+        <button type="button" id="modal-delete-project-btn" class="hidden px-4 py-2.5 rounded-xl bg-ios-card hover:bg-ios-red/15 text-sm font-semibold text-ios-red transition">Delete Project</button>
+        <div class="flex items-center gap-2.5 ml-auto">
+          <button type="button" id="cancel-project-modal-btn" class="px-4 py-2.5 rounded-xl bg-ios-card hover:bg-ios-cardHover text-sm font-medium text-ios-textSecondary">Cancel</button>
+          <button type="button" id="save-project-modal-btn" class="px-5 py-2.5 rounded-xl bg-ios-blue hover:bg-blue-500 text-sm font-semibold text-white">Save Project</button>
+        </div>
       </div>
     </div>
   </div>
@@ -847,6 +858,27 @@
           <div class="text-xs text-ios-textSecondary mt-0.5">Match device system or choose Light / Dark</div>
         </div>
         <div id="settings-theme-slot" class="shrink-0"></div>
+      </div>
+
+      <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 space-y-3">
+        <div>
+          <div class="text-sm font-semibold text-ios-textPrimary">Groups &amp; Saved Contacts</div>
+          <div class="text-xs text-ios-textSecondary mt-0.5 leading-relaxed">
+            Save teammates or groups here so you can quickly pick them when sharing a project.
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="settings-group-name-input" type="text" placeholder="Group / Label (e.g. Ops Team)..." class="sm:w-40 bg-ios-elevated text-ios-textPrimary rounded-xl px-3 py-2 text-xs border border-ios-separator focus:outline-none focus:border-ios-blue" />
+          <input id="settings-group-email-input" type="email" placeholder="teammate@example.com" class="flex-1 bg-ios-elevated text-ios-textPrimary rounded-xl px-3 py-2 text-xs border border-ios-separator focus:outline-none focus:border-ios-blue" />
+          <select id="settings-group-role-select" class="bg-ios-elevated text-ios-textPrimary rounded-xl px-2.5 py-2 text-xs border border-ios-separator focus:outline-none focus:border-ios-blue">
+            <option value="edit">Edit</option>
+            <option value="view">View Only</option>
+          </select>
+          <button type="button" id="settings-add-group-member-btn" class="px-3.5 py-2 rounded-xl bg-ios-blue hover:bg-blue-500 text-xs font-semibold text-white transition shrink-0">Add</button>
+        </div>
+
+        <div id="settings-groups-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
       </div>
 
       <div class="bg-ios-card/60 border border-ios-separator rounded-ios p-4 space-y-3">
@@ -1688,11 +1720,20 @@
             }))
           : [];
 
+        const savedContacts = Array.isArray(raw?.savedContacts)
+          ? raw.savedContacts.map((c) => ({
+              group: String(c.group || 'General').trim(),
+              email: String(c.email || '').trim().toLowerCase(),
+              role: c.role === 'view' ? 'view' : 'edit'
+            })).filter((c) => c.email)
+          : [];
+
         return {
           email,
           updatedAt: raw?.updatedAt || new Date().toISOString(),
           projects,
-          tasks
+          tasks,
+          savedContacts
         };
       }
 
@@ -1723,7 +1764,8 @@
                 updatedAt: state.data.updatedAt,
                 timeZone: tz,
                 projects: state.data.projects,
-                tasks: state.data.tasks
+                tasks: state.data.tasks,
+                savedContacts: state.data.savedContacts || []
               }),
               4500
             );
@@ -2154,28 +2196,17 @@
               ${isShared ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-ios-blue/15 text-ios-blue shrink-0">shared</span>' : ''}
               ${role === 'view' ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-ios-card text-ios-textSecondary shrink-0">View</span>' : ''}
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center shrink-0">
               <span class="text-xs font-semibold text-ios-textSecondary">${openCount}</span>
-              <button type="button" title="Edit Project" class="edit-proj-btn opacity-70 lg:opacity-0 lg:group-hover:opacity-100 p-1 rounded-md text-ios-textSecondary hover:text-ios-textPrimary hover:bg-ios-cardHover transition">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                </svg>
-              </button>
             </div>
           `;
 
-          row.addEventListener('click', (e) => {
-            if (e.target.closest('.edit-proj-btn')) return;
+          row.addEventListener('click', () => {
             state.currentView = 'project';
             state.selectedProjectId = proj.id;
             state.selectedTag = null;
             closeMobileSidebar();
             renderAll();
-          });
-
-          row.querySelector('.edit-proj-btn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            openProjectModal(proj.id);
           });
 
           projContainer.appendChild(row);
@@ -2385,14 +2416,14 @@
         const doneCount = pTasks.filter((t) => t.completed).length;
         const pct = pTasks.length > 0 ? Math.round((doneCount / pTasks.length) * 100) : 0;
         const role = getProjectRole(proj);
-        const editable = canEditProject(proj);
         const isShared = (Array.isArray(proj.collaborators) && proj.collaborators.length > 0) ||
           (proj.ownerEmail && state.userEmail && String(proj.ownerEmail).toLowerCase() !== String(state.userEmail).toLowerCase());
 
         const banner = document.createElement('div');
-        banner.className = 'bg-ios-elevated border border-ios-separator rounded-iosLg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 min-w-0 cursor-pointer hover:bg-ios-card/40 transition';
+        banner.title = 'Tap to edit, share, or delete project';
+        banner.className = 'bg-ios-elevated border border-ios-separator rounded-iosLg p-4 sm:p-5 flex items-center justify-between gap-3.5 min-w-0 cursor-pointer hover:bg-ios-card/50 active:scale-[0.995] transition';
         banner.innerHTML = `
-          <div class="flex items-center gap-3 min-w-0">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
             <span class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-ios-card text-ios-textPrimary flex items-center justify-center shrink-0">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
@@ -2408,36 +2439,14 @@
               <p class="text-xs text-ios-textSecondary mt-0.5 truncate">${escapeHtml(proj.description || 'Project tasks and subtasks')} (${doneCount}/${pTasks.length} completed)</p>
             </div>
           </div>
-
-          <div id="project-banner-actions" class="hidden items-center gap-2 self-end sm:self-center shrink-0">
-            <button type="button" id="edit-current-project-btn" class="px-3 py-2 rounded-xl bg-ios-card hover:bg-ios-cardHover text-xs font-medium text-ios-textPrimary transition">Edit &amp; Share</button>
-            ${
-              editable
-                ? '<button type="button" id="delete-current-project-btn" class="px-3 py-2 rounded-xl bg-ios-card hover:bg-ios-red/15 text-xs font-medium text-ios-red transition">Delete</button>'
-                : ''
-            }
-          </div>
+          <svg class="w-4 h-4 text-ios-textTertiary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
         `;
 
-        banner.addEventListener('click', (e) => {
-          if (e.target.closest('#edit-current-project-btn') || e.target.closest('#delete-current-project-btn')) return;
-          const actions = banner.querySelector('#project-banner-actions');
-          if (!actions) return;
-          const isHidden = actions.classList.contains('hidden');
-          actions.classList.toggle('hidden', !isHidden);
-          actions.classList.toggle('flex', isHidden);
+        banner.addEventListener('click', () => {
+          openProjectModal(proj.id);
         });
-
-        setTimeout(() => {
-          banner.querySelector('#edit-current-project-btn')?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            openProjectModal(proj.id);
-          });
-          banner.querySelector('#delete-current-project-btn')?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            deleteProject(proj.id);
-          });
-        }, 0);
 
         return banner;
       }
@@ -2879,10 +2888,86 @@
         showToast('Reminder deleted.', 'info');
       }
 
+      function renderSettingsGroupsList() {
+        const listEl = document.getElementById('settings-groups-list');
+        if (!listEl || !state.data) return;
+        const contacts = state.data.savedContacts || [];
+        listEl.innerHTML = '';
+
+        if (contacts.length === 0) {
+          listEl.innerHTML = '<div class="text-xs text-ios-textSecondary">No saved emails/groups yet.</div>';
+          return;
+        }
+
+        contacts.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-ios-elevated px-3 py-2 rounded-xl border border-ios-separator/60';
+          row.innerHTML = `
+            <div class="min-w-0 flex items-center gap-2">
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-ios-blue/15 text-ios-blue shrink-0">${escapeHtml(item.group || 'General')}</span>
+              <span class="text-xs font-medium text-ios-textPrimary truncate">${escapeHtml(item.email)}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-[11px] text-ios-textSecondary">${item.role === 'view' ? 'View Only' : 'Edit'}</span>
+              <button type="button" class="text-xs text-ios-red hover:underline px-1">Remove</button>
+            </div>
+          `;
+          row.querySelector('button').addEventListener('click', async () => {
+            state.data.savedContacts.splice(idx, 1);
+            renderSettingsGroupsList();
+            await persistUserData();
+          });
+          listEl.appendChild(row);
+        });
+      }
+
+      function renderProjectQuickPickChips() {
+        const box = document.getElementById('project-quick-pick-box');
+        const chipsEl = document.getElementById('project-quick-pick-chips');
+        if (!box || !chipsEl || !state.data) return;
+
+        const contacts = state.data.savedContacts || [];
+        if (contacts.length === 0) {
+          box.classList.add('hidden');
+          return;
+        }
+
+        box.classList.remove('hidden');
+        chipsEl.innerHTML = '';
+
+        contacts.forEach((item) => {
+          const alreadyAdded = state.draftCollaborators.some((c) => c.email === item.email);
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition ${
+            alreadyAdded
+              ? 'bg-ios-blue text-white border-ios-blue'
+              : 'bg-ios-card hover:bg-ios-cardHover text-ios-textPrimary border-ios-separator'
+          }`;
+          chip.innerHTML = `
+            <span class="opacity-75 text-[10px]">[${escapeHtml(item.group || 'General')}]</span>
+            <span>${escapeHtml(item.email)}</span>
+            <span>${alreadyAdded ? '✓' : '+'}</span>
+          `;
+          chip.addEventListener('click', () => {
+            const existingIdx = state.draftCollaborators.findIndex((c) => c.email === item.email);
+            if (existingIdx === -1) {
+              state.draftCollaborators.push({ email: item.email, role: item.role || 'edit' });
+            } else {
+              state.draftCollaborators.splice(existingIdx, 1);
+            }
+            renderCollaboratorsList();
+            renderProjectQuickPickChips();
+          });
+          chipsEl.appendChild(chip);
+        });
+      }
+
       function openProjectModal(projectId = null) {
         state.editingProjectId = projectId;
         const modal = document.getElementById('project-modal');
         const titleEl = document.getElementById('project-modal-title');
+        const deleteBtn = document.getElementById('modal-delete-project-btn');
         const existing = projectId ? state.data.projects.find((p) => p.id === projectId) : null;
 
         titleEl.textContent = existing ? 'Edit Project & Sharing' : 'New Project';
@@ -2890,10 +2975,16 @@
         document.getElementById('project-desc-input').value = existing ? (existing.description || '') : '';
         document.getElementById('collaborator-email-input').value = '';
 
+        if (deleteBtn) {
+          const canDelete = Boolean(existing && canEditProject(existing));
+          deleteBtn.classList.toggle('hidden', !canDelete);
+        }
+
         state.draftCollaborators = existing && Array.isArray(existing.collaborators)
           ? existing.collaborators.map((c) => ({ ...c }))
           : [];
         renderCollaboratorsList();
+        renderProjectQuickPickChips();
 
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -3106,6 +3197,7 @@
       function openSettingsModal() {
         const modal = document.getElementById('settings-modal');
         updateNotificationUI();
+        renderSettingsGroupsList();
         modal.classList.remove('hidden');
         modal.classList.add('flex');
       }
@@ -3181,6 +3273,44 @@
         document.getElementById('close-project-modal-btn').addEventListener('click', closeProjectModal);
         document.getElementById('cancel-project-modal-btn').addEventListener('click', closeProjectModal);
         document.getElementById('save-project-modal-btn').addEventListener('click', saveProjectFromModal);
+        document.getElementById('modal-delete-project-btn').addEventListener('click', async () => {
+          if (!state.editingProjectId) return;
+          const targetId = state.editingProjectId;
+          closeProjectModal();
+          await deleteProject(targetId);
+        });
+        document.getElementById('project-select-all-group-btn').addEventListener('click', () => {
+          const contacts = state.data?.savedContacts || [];
+          contacts.forEach((item) => {
+            if (!state.draftCollaborators.some((c) => c.email === item.email)) {
+              state.draftCollaborators.push({ email: item.email, role: item.role || 'edit' });
+            }
+          });
+          renderCollaboratorsList();
+          renderProjectQuickPickChips();
+        });
+        document.getElementById('settings-add-group-member-btn').addEventListener('click', async () => {
+          const groupInput = document.getElementById('settings-group-name-input');
+          const emailInput = document.getElementById('settings-group-email-input');
+          const roleSelect = document.getElementById('settings-group-role-select');
+          const email = emailInput.value.trim().toLowerCase();
+          const group = groupInput.value.trim() || 'General';
+          if (!email || !email.includes('@')) {
+            showToast('Enter a valid email address.', 'error');
+            return;
+          }
+          if (!state.data.savedContacts) state.data.savedContacts = [];
+          const idx = state.data.savedContacts.findIndex((c) => c.email === email);
+          if (idx === -1) {
+            state.data.savedContacts.push({ group, email, role: roleSelect.value });
+          } else {
+            state.data.savedContacts[idx] = { group, email, role: roleSelect.value };
+          }
+          emailInput.value = '';
+          renderSettingsGroupsList();
+          await persistUserData();
+          showToast('Saved to group contacts.', 'success');
+        });
         document.getElementById('add-collaborator-btn').addEventListener('click', () => {
           const emailInput = document.getElementById('collaborator-email-input');
           const roleSelect = document.getElementById('collaborator-role-select');
@@ -3192,6 +3322,7 @@
           if (!state.draftCollaborators.some((c) => c.email === email)) {
             state.draftCollaborators.push({ email, role: roleSelect.value });
             renderCollaboratorsList();
+            renderProjectQuickPickChips();
           }
           emailInput.value = '';
         });
