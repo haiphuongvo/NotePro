@@ -445,13 +445,13 @@
     </main>
   </div>
 
-  <div id="bottom-action-bar" class="hidden lg:hidden fixed bottom-0 inset-x-0 z-30 bg-ios-elevated border-t border-ios-separator px-3.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center gap-2">
-    <button type="button" id="bottom-new-project-btn" class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-ios-card border border-ios-separator text-xs font-semibold text-ios-blue active:scale-[0.98] transition">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>
+  <div id="bottom-action-bar" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-ios-elevated border-t border-ios-separator px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-2.5">
+    <button type="button" id="bottom-new-project-btn" class="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-ios-card border border-ios-separator text-[15px] font-semibold text-ios-blue active:scale-[0.98] transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>
       <span>Add Project</span>
     </button>
-    <button type="button" id="bottom-new-task-btn" class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-ios-blue text-xs font-semibold text-white shadow-md shadow-ios-blue/25 active:scale-[0.98] transition">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+    <button type="button" id="bottom-new-task-btn" class="flex-[1.3] flex items-center justify-center gap-2 py-3 rounded-2xl bg-ios-blue text-[15px] font-semibold text-white shadow-md shadow-ios-blue/25 active:scale-[0.98] transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
       <span>New Task</span>
     </button>
   </div>
@@ -1962,7 +1962,6 @@
         state.userUid = null;
         state.data = null;
         document.getElementById('app-shell').classList.add('hidden');
-        document.getElementById('bottom-action-bar').classList.add('hidden');
         document.getElementById('auth-screen').classList.remove('hidden');
         document.getElementById('email-auth-form').reset();
         setAuthRegisterMode(false);
@@ -1971,7 +1970,6 @@
       function enterAppView() {
         document.getElementById('auth-screen').classList.add('hidden');
         document.getElementById('app-shell').classList.remove('hidden');
-        document.getElementById('bottom-action-bar').classList.remove('hidden');
 
         document.getElementById('sidebar-user-email').textContent = state.userEmail;
         document.getElementById('mobile-user-email').textContent = state.userEmail;
@@ -2287,6 +2285,7 @@
               <h2 class="text-base sm:text-lg font-bold tracking-tight text-ios-textPrimary truncate">Project Completion Progress</h2>
               <p class="text-xs text-ios-textSecondary truncate">Tap any project to open tasks and subtasks</p>
             </div>
+            <button type="button" id="dash-add-project-btn" class="text-xs font-semibold text-ios-blue hover:opacity-80 transition shrink-0">+ Add Project</button>
           </div>
         `;
 
@@ -2369,6 +2368,7 @@
         wrapper.appendChild(kpiGrid);
 
         setTimeout(() => {
+          document.getElementById('dash-add-project-btn')?.addEventListener('click', () => openProjectModal(null));
           document.getElementById('kpi-overall-btn')?.addEventListener('click', () => {
             state.currentView = 'completed';
             renderAll();
